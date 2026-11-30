@@ -405,7 +405,7 @@ plot_alpha <- function(model, sweep) {
             theme = theme_ms()) &
         theme(legend.position = "bottom")
     .save(p, sprintf("fig_alpha_sweep_%s_%s", sweep, model),
-          if (sweep == "within") 6.5 else 9.5, if (has_ret) 6.6 else 4.8)
+          if (sweep == "within") 7.8 else 9.5, if (has_ret) 6.6 else 4.8)
     d[, `:=`(model = model, sweep = sweep, s = NULL)]
     rbind(.across(d, "value", c("model", "sweep", "alpha", "scenario", "measure")),
           raw[, .(model = model, sweep = "raw", alpha = NA_real_, scenario, measure,
