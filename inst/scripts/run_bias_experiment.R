@@ -15,6 +15,10 @@
 #
 # The blocks:
 #   control_within  -- matched-mean within-group variation (specificity control)
+#   control_within_only -- optional: the control_within scenarios and data
+#                      with SMFnorm's between-group step OFF (SMFnorm only),
+#                      the setting recommended when nothing technical
+#                      separates the groups
 #   bias_parametric -- systematic between-group efficiency bias (the artifact)
 #   bias_clone      -- optional: same bias under the old clone mode, for contrast
 #   broad_between   -- optional: genuine broad differences between the groups
@@ -25,7 +29,8 @@
 #                      between-group step OFF (SMFnorm only; the other methods
 #                      do not depend on it, so read them from broad_between).
 #
-# The two broad_* blocks run only when named in SMFSIM_BLOCKS. Their tables
+# control_within_only and the two broad_* blocks run only when named in
+# SMFSIM_BLOCKS. The broad tables
 # report calls inside the genuine domains separately: `domain_retained` is the
 # fraction of detectable 2 kb domain windows with a call, `domain_calls` their
 # number, and FP counts only calls outside the domains.
@@ -113,8 +118,8 @@ if (!is.null(only_scenarios)) {
 # Each block writes only under <base_output>/<block>/, so a subset rerun leaves
 # the other blocks' results untouched, and all_blocks.rds is rebuilt at the end
 # from whatever block results are on disk.
-known_blocks <- c("control_within", "bias_parametric", "bias_clone",
-                  "broad_between", "broad_within")
+known_blocks <- c("control_within", "control_within_only", "bias_parametric",
+                  "bias_clone", "broad_between", "broad_within")
 default_blocks <- c("control_within", "bias_parametric",
                     if (RUN_CLONE_BASELINE) "bias_clone")
 
@@ -219,14 +224,26 @@ run_block <- function(block, scenarios, rate_between,
 
 # (1) Specificity control: matched-mean within-group variation. Parametric so
 #     the null is correctly calibrated. Expect few/no DMRs for every method.
-#     SMFnorm runs with its default between-group step ON, the configuration
-#     the paper recommends. (Until 2026-10-28 this block used FALSE; but
-#     within-group-only normalization sharpens any between-group efficiency
-#     gap, and matched-mean scenarios could never reveal that.)
+#     SMFnorm runs with its between-group step ON here; control_within_only
+#     is the same scenarios and data with the step OFF (SMFnorm only), the
+#     setting recommended when nothing technical separates the groups. Same
+#     seed, so the two differ only in that step.
+within_scenarios <- c("mild", "moderate", "severe")
 if ("control_within" %in% run_blocks) {
     run_block("control_within",
-              scenarios    = c("mild", "moderate", "severe"),
+              scenarios    = within_scenarios,
               rate_between = TRUE)
+}
+if ("control_within_only" %in% run_blocks) {
+    if (!"SMFnorm" %in% config$methods) {
+        message("\nBlock control_within_only skipped: it runs SMFnorm only, ",
+                "and SMFnorm is not among the methods.")
+    } else {
+        run_block("control_within_only",
+                  scenarios    = within_scenarios,
+                  rate_between = FALSE,
+                  methods      = "SMFnorm")
+    }
 }
 
 # (2) The artifact: systematic between-group efficiency bias. rate_between_groups
@@ -280,7 +297,9 @@ if ("broad_within" %in% run_blocks) {
 # --- Combined results ----------------------------------------------------
 # Rebuilt from every block result on disk, not just the blocks run this time,
 # so a subset rerun still leaves a complete all_blocks.rds.
-block_keys <- c(control_within = "control", bias_parametric = "bias",
+block_keys <- c(control_within = "control",
+                control_within_only = "control_within_only",
+                bias_parametric = "bias",
                 bias_clone = "bias_clone", broad_between = "broad_between",
                 broad_within = "broad_within")
 results <- list()

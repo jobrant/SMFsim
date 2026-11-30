@@ -7,8 +7,9 @@
 # Reads the per-seed tables that summarize_seeds.R and
 # diagnose_spikein_calls.R write under
 #   <base>/<model>/all_seeds/<block>/
-# for the blocks control_within, bias_parametric, broad_between and
-# broad_within, and writes to <out_dir>, per efficiency model:
+# for the blocks control_within, control_within_only, bias_parametric,
+# broad_between and broad_within, and writes to <out_dir>, per efficiency
+# model:
 #
 #   fig_null_false_positives_<model>     false-positive calls in the null runs
 #   fig_spikein_sensitivity_<model>      sensitivity vs effect size, bias scenarios
@@ -21,6 +22,12 @@
 #   table_null_false_positives.csv
 #   table_spikein_sensitivity.csv
 #   table_broad_tradeoff.csv
+#
+# In the within-group scenarios SMFnorm is the within-group step alone
+# (block control_within_only); in the between-group bias scenarios it is
+# within + between. If control_within_only has not been run, SMFnorm in the
+# within-group scenarios falls back to control_within (within + between) and
+# the figures say so.
 #
 # Every figure shows each seed as a small point and the mean across seeds as
 # a large one (or a line); with five seeds that is more honest than an error
@@ -128,12 +135,30 @@ null_block_labels <- c(
     control_within  = "Efficiency differs within groups",
     bias_parametric = "Efficiency differs between groups")
 
+# Whether the within-only control block is there for this model.
+.has_within_only <- function(model) {
+    file.exists(file.path(base, model, "all_seeds", "control_within_only",
+                          "null_by_seed.csv"))
+}
+.within_note <- function(model) {
+    if (.has_within_only(model)) "within-group step only" else
+        "within + between (control_within_only not run)"
+}
+
 .null_data <- function(model) {
-    rbindlist(lapply(names(null_block_labels), function(b) {
+    d <- rbindlist(lapply(names(null_block_labels), function(b) {
         d <- .read(model, b, "null_by_seed.csv")
         if (is.null(d)) return(NULL)
         d[, .(model = model, block = b, seed, scenario, method, FP)]
     }))
+    # SMFnorm in the within-group scenarios: the within-only run.
+    if (.has_within_only(model)) {
+        w <- .read(model, "control_within_only", "null_by_seed.csv")
+        d <- rbind(d[!(block == "control_within" & method == "SMFnorm")],
+                   w[method == "SMFnorm", .(model = model, block = "control_within",
+                                            seed, scenario, method, FP)])
+    }
+    d
 }
 
 plot_null <- function(model) {
@@ -156,9 +181,11 @@ plot_null <- function(model) {
              title = "False-positive calls when the groups do not differ",
              subtitle = paste0("Null simulation, ", model, " efficiency model. ",
                                "Large symbols: mean of ", uniqueN(d$seed),
-                               " seeds; small: each seed.")) +
+                               " seeds; small: each seed.\nSMFnorm: ",
+                               .within_note(model), " (left), within + between ",
+                               "(right).")) +
         theme_ms()
-    .save(p, paste0("fig_null_false_positives_", model), 7.2, 3.8)
+    .save(p, paste0("fig_null_false_positives_", model), 7.2, 4)
     .across(d, "FP", c("model", "block", "scenario", "method"))
 }
 
@@ -172,6 +199,18 @@ measure_labels <- c(
 # Per seed: the share of planted regions called, and the share significant
 # (called, or significant with an effect under the 0.1 cut).
 .sens_data <- function(model, block) {
+    d <- .sens_block(model, block)
+    if (block == "control_within" && !is.null(d) && .has_within_only(model)) {
+        w <- .sens_block(model, "control_within_only")
+        if (!is.null(w)) {
+            d <- rbind(d[method != "SMFnorm"],
+                       w[method == "SMFnorm"][, block := "control_within"])
+        }
+    }
+    d
+}
+
+.sens_block <- function(model, block) {
     st <- .read(model, block, "spikein_region_status_by_seed.csv")
     if (!is.null(st)) {
         d <- st[, .(called = mean(status == "called"),
@@ -190,7 +229,7 @@ measure_labels <- c(
     d[]
 }
 
-plot_sensitivity <- function(model, block, name, title) {
+plot_sensitivity <- function(model, block, name, title, note = NULL) {
     d <- .sens_data(model, block)
     if (is.null(d) || !nrow(d)) return(NULL)
     d <- d[!is.na(sensitivity)]
@@ -213,7 +252,8 @@ plot_sensitivity <- function(model, block, name, title) {
              y = "Share of planted regions detected", title = title,
              subtitle = paste0("Spike-in simulation, ", model, " efficiency model. ",
                                "Lines: mean of ", uniqueN(d$seed),
-                               " seeds; small symbols: each seed.")) +
+                               " seeds; small symbols: each seed.",
+                               if (!is.null(note)) paste0("\nSMFnorm: ", note, "."))) +
         theme_ms() +
         theme(strip.text.y = element_text(face = "plain", angle = 270, hjust = 0.5),
               panel.spacing = unit(12, "pt"))
@@ -295,7 +335,13 @@ alpha_effect <- 0.15
     for (d in dirs) {
         alpha <- as.numeric(sub(paste0("^", sweep, "_"), "", basename(dirname(d))))
         seed  <- as.integer(sub("^seed_", "", basename(d)))
-        for (nf in Sys.glob(file.path(d, "*", "null_simulation_results.csv"))) {
+        nfs <- Sys.glob(file.path(d, "*", "null_simulation_results.csv"))
+        # The within-only run of the within-group scenarios replaces the
+        # earlier one made with the between-group step on.
+        if ("control_within_only" %in% basename(dirname(nfs))) {
+            nfs <- nfs[basename(dirname(nfs)) != "control_within"]
+        }
+        for (nf in nfs) {
             n <- fread(nf)[method == "SMFnorm"]
             out[[length(out) + 1]] <- n[, .(alpha, seed, scenario, measure = "fp",
                                             value = as.numeric(FP))]
@@ -398,7 +444,11 @@ plot_alpha <- function(model, sweep) {
         plot_annotation(
             title = sprintf("SMFnorm across %s_alpha", sweep),
             subtitle = paste0(
-                if (sweep == "within") "Efficiency differs within groups; between_alpha = 1. "
+                if (sweep == "within") paste0(
+                    "Efficiency differs within groups; ",
+                    if (length(Sys.glob(file.path(alpha_dir, model, "within_*",
+                                                  "seed_*", "control_within_only"))))
+                        "between-group step off. " else "between_alpha = 1. ")
                 else "Efficiency differs between groups; within_alpha = 1. ",
                 tools::toTitleCase(model), " model. Line: mean of ",
                 uniqueN(d$seed), " seeds; small symbols: each seed."),
@@ -422,10 +472,12 @@ for (model in models) {
     tabs$null[[model]] <- plot_null(model)
     tabs$sens[[paste(model, "bias")]] <- plot_sensitivity(
         model, "bias_parametric", paste0("fig_spikein_sensitivity_", model),
-        "Detecting planted differences under a between-group efficiency bias")
+        "Detecting planted differences under a between-group efficiency bias",
+        note = "within + between")
     tabs$sens[[paste(model, "within")]] <- plot_sensitivity(
         model, "control_within", paste0("fig_spikein_sensitivity_within_", model),
-        "Detecting planted differences when efficiency differs within groups")
+        "Detecting planted differences when efficiency differs within groups",
+        note = .within_note(model))
     tabs$broad[[model]] <- plot_broad(model)
     for (sweep in c("within", "between")) {
         tabs$alpha[[paste(model, sweep)]] <- plot_alpha(model, sweep)
