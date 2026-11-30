@@ -59,7 +59,9 @@ scenario_labels <- c(
   broad_10            = "Broad Difference (10%)",
   broad_30            = "Broad Difference (30%)",
   broad_50            = "Broad Difference (50%)",
-  broad_30_aligned    = "Broad Difference (30%) + Aligned Bias"
+  broad_30_aligned    = "Broad Difference (30%) + Aligned Bias",
+  random_sd05         = "Random Efficiency (sd 0.05)",
+  random_sd10         = "Random Efficiency (sd 0.10)"
 )
 
 #' Order scenario values without dropping unknown ones

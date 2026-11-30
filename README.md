@@ -263,6 +263,28 @@ For the same reason, spike-in `precision`, `FDR` and `F1` in these blocks are
 lower for every method than in the other blocks and are not comparable with
 them; compare methods within the block.
 
+## Random-efficiency blocks
+
+The within-group scenarios (`mild`, `moderate`, `severe`) force the two group
+means to be equal, and the bias scenarios build a difference in. An ordinary
+experiment is neither: each sample has its own efficiency and, with a few
+samples per group, the group means differ by chance. The scenarios
+`random_sd05` (mean 0.85, sd 0.05) and `random_sd10` (mean 0.80, sd 0.10)
+draw every sample's efficiency from one truncated normal distribution,
+whichever group it is in. The draw depends on the seed, so one seed is one
+experiment and the result is read across many seeds, against the realized
+gap between the group means.
+
+Two optional blocks of `inst/scripts/run_bias_experiment.R` run them:
+`random_between` (all methods, SMFnorm with its between-group step on) and
+`random_within` (SMFnorm only, step off). Each writes the efficiencies drawn
+to `random_efficiencies.csv`.
+
+```bash
+SMFSIM_SEED=101 SMFSIM_BLOCKS=random_between,random_within \
+    Rscript SMFsim/inst/scripts/run_bias_experiment.R
+```
+
 ## Example Scripts
 
 ### Within-alpha tuning

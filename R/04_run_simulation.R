@@ -349,9 +349,23 @@ run_null_simulation <- function(wt_reps, config) {
   # reads as "scored zero". This makes the distinction explicit and auditable.
   applicability <- list()
 
+  realized <- list()
   for (sc_name in names(scenarios)) {
-    sc <- scenarios[[sc_name]]
+    sc <- .realize_scenario(scenarios[[sc_name]], sc_name, length(wt_reps),
+                            config$seed)
     message(sprintf("\n--- Scenario: %s ---", sc$label))
+    if (!is.null(sc$random)) {
+      message(sprintf("Random efficiencies  A: %s  (mean %.3f) | B: %s  (mean %.3f)",
+                      paste(round(sc$efficiency_A, 3), collapse = ", "),
+                      mean(sc$efficiency_A),
+                      paste(round(sc$efficiency_B, 3), collapse = ", "),
+                      mean(sc$efficiency_B)))
+      realized[[sc_name]] <- data.table(
+        scenario = sc_name, seed = config$seed,
+        group = rep(c("A", "B"), each = length(wt_reps)),
+        replicate = rep(seq_along(wt_reps), 2),
+        efficiency = c(sc$efficiency_A, sc$efficiency_B))
+    }
 
     # Broad-difference scenarios: genuine 1 Mb domains in group B. Calls
     # inside them are not false positives; they are scored as retention.
@@ -444,6 +458,13 @@ run_null_simulation <- function(wt_reps, config) {
                         " | broad domains: %d calls, %.2f retained",
                         dom$n_domain_calls, dom$retained)))
     }
+  }
+
+  # The efficiencies drawn for random-efficiency scenarios, one row per sample.
+  if (length(realized)) {
+    dir.create(config$output_dir, recursive = TRUE, showWarnings = FALSE)
+    fwrite(rbindlist(realized),
+           file.path(config$output_dir, "random_efficiencies.csv"))
   }
 
   # Compile results
@@ -548,7 +569,9 @@ run_spikein_simulation <- function(wt_reps, config) {
   applicability <- list()   # see run_null_simulation()
   
   for (sc_name in names(scenarios)) {
-    sc <- scenarios[[sc_name]]
+    # Same draw as the null layer for a random-efficiency scenario.
+    sc <- .realize_scenario(scenarios[[sc_name]], sc_name, length(wt_reps),
+                            config$seed)
     message(sprintf("\n--- Scenario: %s ---", sc$label))
 
     # Broad-difference scenarios: genuine 1 Mb domains in group B, placed away

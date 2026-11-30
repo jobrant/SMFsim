@@ -1400,8 +1400,63 @@ get_efficiency_scenarios <- function() {
       efficiency_A = c(0.83, 0.93),   # same ranges as aligned_moderate
       efficiency_B = c(0.68, 0.78),
       broad = list(fraction = 0.30, effect = 0.15, domain_bp = 1e6)
+    ),
+
+    # --- Random per-sample efficiency: the ordinary experiment -------------
+    # Every sample's efficiency is drawn from ONE distribution, whichever
+    # group it is in: no built-in bias and no forced matching. With a few
+    # samples per group the group means still differ by chance, and that
+    # chance gap acts as a between-group bias. The draw depends on the seed
+    # (.realize_scenario()), so each seed is one experiment; run many. The
+    # vectors below are placeholders (the mean) until the draw is made.
+    random_sd05 = list(
+      label = "Random per-sample efficiency (mean 0.85, sd 0.05)",
+      efficiency_A = rep(0.85, 4),
+      efficiency_B = rep(0.85, 4),
+      random = list(mean = 0.85, sd = 0.05, lower = 0.40, upper = 0.98)
+    ),
+    random_sd10 = list(
+      label = "Random per-sample efficiency (mean 0.80, sd 0.10)",
+      efficiency_A = rep(0.80, 4),
+      efficiency_B = rep(0.80, 4),
+      random = list(mean = 0.80, sd = 0.10, lower = 0.40, upper = 0.98)
     )
   )
+}
+
+
+#' Draw the efficiencies of a random-efficiency scenario
+#'
+#' Scenarios with a `random` entry (`mean`, `sd`, `lower`, `upper`) have no
+#' fixed efficiencies: each sample's is drawn from one truncated normal
+#' distribution, the same for both groups. The draw depends only on the
+#' scenario name and `seed`, so the null and spike-in layers of one run see
+#' the same experiment, and it leaves the random number stream untouched.
+#' Other scenarios are returned unchanged.
+#'
+#' @param sc One scenario from [get_efficiency_scenarios()].
+#' @param sc_name Its name.
+#' @param n_reps Samples per group.
+#' @param seed Run seed.
+#' @return `sc` with `efficiency_A` and `efficiency_B` of length `n_reps`.
+#' @keywords internal
+.realize_scenario <- function(sc, sc_name, n_reps, seed) {
+  if (is.null(sc$random)) return(sc)
+  r <- sc$random
+  stopifnot(r$sd > 0, r$lower < r$mean, r$mean < r$upper, r$upper <= 1, r$lower > 0)
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (had_seed) get(".Random.seed", envir = globalenv())
+  on.exit(if (had_seed) assign(".Random.seed", old_seed, envir = globalenv())
+          else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+            rm(".Random.seed", envir = globalenv()), add = TRUE)
+  set.seed(as.integer(seed) + 7000L + sum(utf8ToInt(sc_name)))
+  # Truncated normal by inversion.
+  lo <- stats::pnorm(r$lower, r$mean, r$sd)
+  hi <- stats::pnorm(r$upper, r$mean, r$sd)
+  eff <- stats::qnorm(stats::runif(2L * n_reps, lo, hi), r$mean, r$sd)
+  sc$efficiency_A <- eff[seq_len(n_reps)]
+  sc$efficiency_B <- eff[n_reps + seq_len(n_reps)]
+  sc
 }
 
 

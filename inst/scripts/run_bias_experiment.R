@@ -29,8 +29,18 @@
 #                      between-group step OFF (SMFnorm only; the other methods
 #                      do not depend on it, so read them from broad_between).
 #
-# control_within_only and the two broad_* blocks run only when named in
-# SMFSIM_BLOCKS. The broad tables
+#   random_between  -- optional: every sample's efficiency drawn from one
+#                      distribution, whichever group it is in (scenarios
+#                      random_sd05, random_sd10): no built-in bias, no forced
+#                      matching. The draw depends on the seed, so each seed is
+#                      one experiment; run many. SMFnorm with its
+#                      between-group step ON. The draws are saved in
+#                      random_efficiencies.csv.
+#   random_within   -- optional: the same with the between-group step OFF
+#                      (SMFnorm only).
+#
+# control_within_only, the broad_* blocks and the random_* blocks run only
+# when named in SMFSIM_BLOCKS. The broad tables
 # report calls inside the genuine domains separately: `domain_retained` is the
 # fraction of detectable 2 kb domain windows with a call, `domain_calls` their
 # number, and FP counts only calls outside the domains.
@@ -119,7 +129,8 @@ if (!is.null(only_scenarios)) {
 # the other blocks' results untouched, and all_blocks.rds is rebuilt at the end
 # from whatever block results are on disk.
 known_blocks <- c("control_within", "control_within_only", "bias_parametric",
-                  "bias_clone", "broad_between", "broad_within")
+                  "bias_clone", "broad_between", "broad_within",
+                  "random_between", "random_within")
 default_blocks <- c("control_within", "bias_parametric",
                     if (RUN_CLONE_BASELINE) "bias_clone")
 
@@ -294,6 +305,28 @@ if ("broad_within" %in% run_blocks) {
     }
 }
 
+# (5) The ordinary experiment: per-sample efficiencies drawn at random from
+#     one distribution for both groups. Nothing systematic separates the
+#     groups, but with a few samples each their mean efficiencies differ by
+#     chance. Both blocks see the same draw and the same simulated data.
+random_scenarios <- c("random_sd05", "random_sd10")
+if ("random_between" %in% run_blocks) {
+    run_block("random_between",
+              scenarios    = random_scenarios,
+              rate_between = TRUE)
+}
+if ("random_within" %in% run_blocks) {
+    if (!"SMFnorm" %in% config$methods) {
+        message("\nBlock random_within skipped: it runs SMFnorm only, and ",
+                "SMFnorm is not among the methods.")
+    } else {
+        run_block("random_within",
+                  scenarios    = random_scenarios,
+                  rate_between = FALSE,
+                  methods      = "SMFnorm")
+    }
+}
+
 # --- Combined results ----------------------------------------------------
 # Rebuilt from every block result on disk, not just the blocks run this time,
 # so a subset rerun still leaves a complete all_blocks.rds.
@@ -301,7 +334,8 @@ block_keys <- c(control_within = "control",
                 control_within_only = "control_within_only",
                 bias_parametric = "bias",
                 bias_clone = "bias_clone", broad_between = "broad_between",
-                broad_within = "broad_within")
+                broad_within = "broad_within", random_between = "random_between",
+                random_within = "random_within")
 results <- list()
 for (b in names(block_keys)) {
     rds <- file.path(base_output, b, paste0(b, "_results.rds"))
