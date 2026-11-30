@@ -20,6 +20,10 @@
 #                      the setting recommended when nothing technical
 #                      separates the groups
 #   bias_parametric -- systematic between-group efficiency bias (the artifact)
+#   bias_within_only -- optional: the bias_parametric scenarios and data with
+#                      SMFnorm's between-group step OFF (SMFnorm only): what
+#                      within-group normalization alone does to a
+#                      between-group bias
 #   bias_clone      -- optional: same bias under the old clone mode, for contrast
 #   broad_between   -- optional: genuine broad differences between the groups
 #                      (1 Mb domains over 10, 30 or 50% of the genome), SMFnorm
@@ -39,8 +43,8 @@
 #   random_within   -- optional: the same with the between-group step OFF
 #                      (SMFnorm only).
 #
-# control_within_only, the broad_* blocks and the random_* blocks run only
-# when named in SMFSIM_BLOCKS. The broad tables
+# control_within_only, bias_within_only, the broad_* blocks and the random_*
+# blocks run only when named in SMFSIM_BLOCKS. The broad tables
 # report calls inside the genuine domains separately: `domain_retained` is the
 # fraction of detectable 2 kb domain windows with a call, `domain_calls` their
 # number, and FP counts only calls outside the domains.
@@ -129,7 +133,7 @@ if (!is.null(only_scenarios)) {
 # the other blocks' results untouched, and all_blocks.rds is rebuilt at the end
 # from whatever block results are on disk.
 known_blocks <- c("control_within", "control_within_only", "bias_parametric",
-                  "bias_clone", "broad_between", "broad_within",
+                  "bias_within_only", "bias_clone", "broad_between", "broad_within",
                   "random_between", "random_within")
 default_blocks <- c("control_within", "bias_parametric",
                     if (RUN_CLONE_BASELINE) "bias_clone")
@@ -264,11 +268,26 @@ if ("control_within_only" %in% run_blocks) {
 #     runs in imbalanced_*, whose explicit efficiencies make the batch cross the
 #     groups. ComBatMet_balanced runs everywhere, but its batches are
 #     independent of group, so it cannot remove a between-group shift.
+bias_scenarios <- c("aligned_strong", "aligned_moderate",
+                    "imbalanced_strong", "imbalanced_moderate")
 if ("bias_parametric" %in% run_blocks) {
     run_block("bias_parametric",
-              scenarios    = c("aligned_strong", "aligned_moderate",
-                               "imbalanced_strong", "imbalanced_moderate"),
+              scenarios    = bias_scenarios,
               rate_between = TRUE)
+}
+#     The same scenarios and data with the between-group step OFF. Expect
+#     within-group normalization alone to leave the between-group gap in
+#     place while tightening each group, so no better than raw, or worse.
+if ("bias_within_only" %in% run_blocks) {
+    if (!"SMFnorm" %in% config$methods) {
+        message("\nBlock bias_within_only skipped: it runs SMFnorm only, and ",
+                "SMFnorm is not among the methods.")
+    } else {
+        run_block("bias_within_only",
+                  scenarios    = bias_scenarios,
+                  rate_between = FALSE,
+                  methods      = "SMFnorm")
+    }
 }
 
 # (3) Optional contrast: the same bias scenarios under the old CLONE mode, to
@@ -333,6 +352,7 @@ if ("random_within" %in% run_blocks) {
 block_keys <- c(control_within = "control",
                 control_within_only = "control_within_only",
                 bias_parametric = "bias",
+                bias_within_only = "bias_within_only",
                 bias_clone = "bias_clone", broad_between = "broad_between",
                 broad_within = "broad_within", random_between = "random_between",
                 random_within = "random_within")
