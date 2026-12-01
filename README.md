@@ -191,7 +191,7 @@ library(SMFsim)
 config <- parse_args()
 config$data_dir        <- "data/allc"
 config$sample_sheet    <- "data/sample_sheet.csv"
-config$wt_group_id     <- "PrEC"
+config$wt_group_id     <- "M1"
 config$output_dir      <- "results/simulation"
 config$n_spikein_regions <- 300
 config$region_width_bp <- 2000
@@ -211,7 +211,7 @@ For the current manuscript-style benchmarking, the following defaults are a good
 config <- parse_args()
 config$data_dir          <- "data/allc"
 config$sample_sheet      <- "data/sample_sheet.csv"
-config$wt_group_id       <- "PrEC"
+config$wt_group_id       <- "M1"
 config$output_dir        <- "results/simulation"
 config$n_spikein_regions <- 300
 config$region_width_bp   <- 2000
@@ -269,8 +269,9 @@ The within-group scenarios (`mild`, `moderate`, `severe`) force the two group
 means to be equal, and the bias scenarios build a difference in. An ordinary
 experiment is neither: each sample has its own efficiency and, with a few
 samples per group, the group means differ by chance. The scenarios
-`random_sd05` (mean 0.85, sd 0.05) and `random_sd10` (mean 0.80, sd 0.10)
-draw every sample's efficiency from one truncated normal distribution,
+`random_sd05` (mean 0.85, sd 0.05), `random_sd10` (mean 0.80, sd 0.10) and
+`random_sd15` (mean 0.75, sd 0.15, the spread seen between replicates of the
+M-series) draw every sample's efficiency from one truncated normal distribution,
 whichever group it is in. The draw depends on the seed, so one seed is one
 experiment and the result is read across many seeds, against the realized
 gap between the group means.
@@ -335,8 +336,10 @@ config$data_dir     <- "data/allc"
 config$sample_sheet <- "data/sample_sheet.csv"
 config$output_dir   <- "results/real_data"
 config$metilene_min_cpg <- 5
-run_real_data_comparison(config, group_A = "PrEC", group_B = "PC3")
+run_real_data_comparison(config, group_A = "M1", group_B = "M2")
 ```
+
+Both groups need replicates that are separate labeling reactions.
 
 ## Data and Input Format
 
@@ -344,10 +347,17 @@ The package assumes a sample sheet with columns:
 
 ```csv
 group_id,replicate,sample_id,file_name
-PrEC,1,PrECA,PrECA_cov5_std_GCH.tsv.gz
-PrEC,2,PrECB,PrECB_cov5_std_GCH.tsv.gz
-PrEC,3,PrECC,PrECC_cov5_std_GCH.tsv.gz
+M1,2,allc_M1N2,allc_M1N2_GCH.tsv.gz
+M1,3,allc_M1N3,allc_M1N3_GCH.tsv.gz
+M1,4,allc_M1N4,allc_M1N4_GCH.tsv.gz
+M1,5,allc_M1N5,allc_M1N5_GCH.tsv.gz
 ```
+
+The samples of the source group (`wt_group_id`, default `M1`) must be
+separate labeling reactions of one condition: the simulator takes its
+replicate noise and its true rates from them. Files that are one library
+sequenced several times are not replicates. This is the case for the public
+NOMe-seq data (PrEC, PC, HMEC, MCF7), which have one library per cell type.
 
 Input files are expected in allc-like TSV format with columns:
 `chr`, `pos`, `strand`, `site`, `mc`, `cov`.

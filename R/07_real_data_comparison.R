@@ -1,7 +1,11 @@
 #!/usr/bin/env Rscript
 
 # 07_real_data_comparison.R
-# Compare normalization methods on real biological data (PC3 vs PrEC)
+# Compare normalization methods on real biological data (e.g. M1 vs M2)
+#
+# Both groups need replicates that are separate labeling reactions. The
+# public NOMe-seq data (PrEC, PC, HMEC, MCF7) have one library per cell type,
+# so their A/B/C files are sequencing repeats and are not suitable here.
 #
 # Unlike the simulation, there is no ground truth here. Instead we evaluate:
 #   1. DMR counts per method (overcorrection vs undercorrection)
@@ -19,14 +23,14 @@
 #'   `min_coverage` element is forwarded to [SMFnorm::load_data()] so the
 #'   coverage filter is applied per file at read time, before
 #'   `find_shared_sites()`.
-#' @param group_A Character: name of group A (e.g., "PrEC").
-#' @param group_B Character: name of group B (e.g., "PC3").
+#' @param group_A Character: name of group A (e.g., "M1").
+#' @param group_B Character: name of group B (e.g., "M2").
 #' @return List with:
 #'   \item{group_A}{Named list of sample data.tables}
 #'   \item{group_B}{Named list of sample data.tables}
 #'   \item{group_names}{Character vector c(group_A, group_B)}
 #' @export
-load_real_data <- function(config, group_A = "PrEC", group_B = "PC3") {
+load_real_data <- function(config, group_A = "M1", group_B = "M2") {
   message("\n", strrep("=", 60))
   message(sprintf("Loading real data: %s vs %s", group_A, group_B))
   message(strrep("=", 60))
@@ -670,14 +674,14 @@ plot_overlap_heatmap <- function(overlap_dt, out_dir = NULL) {
 #' Run the full real data comparison
 #'
 #' @param config Configuration list (data_dir, sample_sheet, etc.).
-#' @param group_A Name of the normal/reference group.
-#' @param group_B Name of the cancer/test group.
+#' @param group_A Name of the reference group.
+#' @param group_B Name of the test group.
 #' @param out_dir Output directory.
 #' @return List of all results and figures.
 #' @export
 run_real_data_comparison <- function(config,
-                                     group_A = "PrEC",
-                                     group_B = "PC3",
+                                     group_A = "M1",
+                                     group_B = "M2",
                                      out_dir = "results/real_data") {
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 

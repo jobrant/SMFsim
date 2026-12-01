@@ -6,17 +6,17 @@
 \usage{
 run_real_data_comparison(
   config,
-  group_A = "PrEC",
-  group_B = "PC3",
+  group_A = "M1",
+  group_B = "M2",
   out_dir = "results/real_data"
 )
 }
 \arguments{
 \item{config}{Configuration list (data_dir, sample_sheet, etc.).}
 
-\item{group_A}{Name of the normal/reference group.}
+\item{group_A}{Name of the reference group.}
 
-\item{group_B}{Name of the cancer/test group.}
+\item{group_B}{Name of the test group.}
 
 \item{out_dir}{Output directory.}
 }

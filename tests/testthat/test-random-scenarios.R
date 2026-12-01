@@ -7,7 +7,7 @@
 
 test_that("random scenarios are drawn per seed, reproducibly, within bounds", {
     sc <- get_efficiency_scenarios()
-    expect_true(all(c("random_sd05", "random_sd10") %in% names(sc)))
+    expect_true(all(c("random_sd05", "random_sd10", "random_sd15") %in% names(sc)))
 
     a <- .realize_scenario(sc$random_sd10, "random_sd10", 4, seed = 42)
     b <- .realize_scenario(sc$random_sd10, "random_sd10", 4, seed = 42)

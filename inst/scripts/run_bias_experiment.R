@@ -35,7 +35,7 @@
 #
 #   random_between  -- optional: every sample's efficiency drawn from one
 #                      distribution, whichever group it is in (scenarios
-#                      random_sd05, random_sd10): no built-in bias, no forced
+#                      random_sd05, random_sd10, random_sd15): no built-in bias, no forced
 #                      matching. The draw depends on the seed, so each seed is
 #                      one experiment; run many. SMFnorm with its
 #                      between-group step ON. The draws are saved in
@@ -328,7 +328,7 @@ if ("broad_within" %in% run_blocks) {
 #     one distribution for both groups. Nothing systematic separates the
 #     groups, but with a few samples each their mean efficiencies differ by
 #     chance. Both blocks see the same draw and the same simulated data.
-random_scenarios <- c("random_sd05", "random_sd10")
+random_scenarios <- c("random_sd05", "random_sd10", "random_sd15")
 if ("random_between" %in% run_blocks) {
     run_block("random_between",
               scenarios    = random_scenarios,

@@ -93,7 +93,7 @@ test_that("within-group scenarios have exactly matched group means", {
 
 
 test_that("recycling an explicit vector preserves the authored mean", {
-    # A length-4 scenario vector applied to a 3-replicate dataset (PrEC) must
+    # A length-4 scenario vector applied to a 3-replicate dataset must
     # still realize the authored mean. Plain rep_len() does not.
     sc <- get_efficiency_scenarios()
 

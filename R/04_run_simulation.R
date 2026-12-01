@@ -55,7 +55,10 @@ parse_args <- function(args = commandArgs(trailingOnly = TRUE)) {
     # method detected nearly everything.
     spikein_density = "stratified",
     spikein_density_strata = 3L,
-    wt_group_id       = "PrEC",   # normal prostate epithelial cells (3 reps)
+    # Source group: its samples must be separate labeling reactions of one
+    # condition. M1 has four. (The earlier default, PrEC from the public
+    # NOMe-seq data, is one library sequenced three times, not replicates.)
+    wt_group_id       = "M1",
     seed              = 42,
     # "ComBatMet" = ComBatMet_balanced. Add "ComBatMet_median" to also run the
     # median-split batch labelling (see .efficiency_batch()).

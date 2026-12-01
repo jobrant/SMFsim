@@ -16,8 +16,9 @@ Values < 1 reduce observed methylation proportional to accessibility.}
 
 \item{dispersion_s}{Optional Beta precision (\code{alpha + beta}) for beta-binomial
 overdispersion. \code{NULL} or \code{Inf} (default) uses the original pure-binomial
-model. Calibrate with \code{inst/scripts/diagnose_variance.R} (e.g. ~26 for the
-M-series data, ~101 for PrEC).}
+model. Calibrate with \code{inst/scripts/calibrate_replicate_noise.R} on
+replicates that are separate labeling reactions (128 for the M-series
+M1 replicates).}
 }
 \value{
 data.table with distorted mc and recalculated rate (cov unchanged).

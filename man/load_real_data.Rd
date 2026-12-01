@@ -4,7 +4,7 @@
 \alias{load_real_data}
 \title{Load and prepare real data for two-group comparison}
 \usage{
-load_real_data(config, group_A = "PrEC", group_B = "PC3")
+load_real_data(config, group_A = "M1", group_B = "M2")
 }
 \arguments{
 \item{config}{List with data_dir, sample_sheet, and group names. An optional
@@ -12,9 +12,9 @@ load_real_data(config, group_A = "PrEC", group_B = "PC3")
 coverage filter is applied per file at read time, before
 \code{find_shared_sites()}.}
 
-\item{group_A}{Character: name of group A (e.g., "PrEC").}
+\item{group_A}{Character: name of group A (e.g., "M1").}
 
-\item{group_B}{Character: name of group B (e.g., "PC3").}
+\item{group_B}{Character: name of group B (e.g., "M2").}
 }
 \value{
 List with:

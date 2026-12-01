@@ -271,8 +271,9 @@
 #' @param seed Optional integer seed for reproducibility.
 #' @param dispersion_s Optional Beta precision (`alpha + beta`) for beta-binomial
 #'   overdispersion. `NULL` or `Inf` (default) uses the original pure-binomial
-#'   model. Calibrate with `inst/scripts/diagnose_variance.R` (e.g. ~26 for the
-#'   M-series data, ~101 for PrEC).
+#'   model. Calibrate with `inst/scripts/calibrate_replicate_noise.R` on
+#'   replicates that are separate labeling reactions (128 for the M-series
+#'   M1 replicates).
 #' @return data.table with distorted mc and recalculated rate (cov unchanged).
 simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL) {
   stopifnot(
@@ -1420,6 +1421,14 @@ get_efficiency_scenarios <- function() {
       efficiency_A = rep(0.80, 4),
       efficiency_B = rep(0.80, 4),
       random = list(mean = 0.80, sd = 0.10, lower = 0.40, upper = 0.98)
+    ),
+    # The spread seen between replicates of the M-series (CV 0.19,
+    # estimate_efficiency_sd.R).
+    random_sd15 = list(
+      label = "Random per-sample efficiency (mean 0.75, sd 0.15)",
+      efficiency_A = rep(0.75, 4),
+      efficiency_B = rep(0.75, 4),
+      random = list(mean = 0.75, sd = 0.15, lower = 0.40, upper = 0.98)
     )
   )
 }

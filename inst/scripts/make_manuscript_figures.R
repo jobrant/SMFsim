@@ -48,6 +48,11 @@
 #                                  (<dirname(base_dir)>/random_efficiency/, or
 #                                  SMFSIM_RANDOM), table_random_efficiency.csv
 #
+#   fig_real_null                  the real-data null: every 2-vs-2 split of
+#                                  the M1 replicates (validate_real_null.R,
+#                                  <dirname(base_dir)>/real_null_M1/ or
+#                                  SMFSIM_REAL_NULL), table_real_null.csv
+#
 # When the alpha sweep has been run (jobs/alpha_sweep, results under
 # <dirname(base_dir)>/alpha_sweep/<model>/<within|between>_<alpha>/seed_<n>/,
 # or the directory in SMFSIM_ALPHA_SWEEP), it also writes
@@ -530,9 +535,14 @@ plot_bias_settings <- function(model, effect = 0.15) {
 
 # 6. Random per-sample efficiency --------------------------------------------
 
-random_dir <- Sys.getenv("SMFSIM_RANDOM", file.path(dirname(base), "random_efficiency"))
+# The larger run (more seeds, raw and SMFnorm only) when it exists.
+random_dir <- Sys.getenv("SMFSIM_RANDOM", local({
+    big <- file.path(dirname(base), "random_efficiency_50")
+    if (dir.exists(big)) big else file.path(dirname(base), "random_efficiency")
+}))
 random_labels <- c(random_sd05 = "Efficiency sd 0.05 between samples",
-                   random_sd10 = "Efficiency sd 0.10 between samples")
+                   random_sd10 = "Efficiency sd 0.10 between samples",
+                   random_sd15 = "Efficiency sd 0.15 between samples")
 
 # One row per seed (one simulated experiment), scenario and method: the gap
 # between the group mean efficiencies that chance produced, null false
@@ -601,15 +611,54 @@ plot_random <- function(model, effect = 0.15) {
             title = "With random sample efficiencies, false calls follow the chance gap between groups",
             subtitle = paste0(
                 "Every sample's efficiency drawn from one distribution, whichever group it is in.\n",
-                "Each symbol is one simulated experiment (", uniqueN(dd$seed), " per panel). ",
+                "Each symbol is one simulated experiment (",
+                max(dd[, uniqueN(seed), by = scenario]$V1), " per panel). ",
                 tools::toTitleCase(model), " model."),
             theme = theme_ms()) &
         theme(legend.position = "bottom")
-    .save(p, paste0("fig_random_efficiency_", model), 7.8, 5.4)
+    .save(p, paste0("fig_random_efficiency_", model),
+          2.2 + 2.8 * uniqueN(dd$scenario), 5.4)
     d[, model := model]
     setcolorder(d, c("model", "scenario", "seed", "gap", "method"))
     setorder(d, scenario, seed, method)
     d[]
+}
+
+
+# 7. Real-data null ----------------------------------------------------------
+
+# Every 2-vs-2 split of one condition's replicates: the two halves are the
+# same biology, so every call is false. One point per split and setting.
+plot_real_null <- function() {
+    f <- file.path(Sys.getenv("SMFSIM_REAL_NULL",
+                              file.path(dirname(base), "real_null_M1")),
+                   "real_null_fp.csv")
+    if (!file.exists(f)) return(NULL)
+    d <- fread(f)
+    arm_of <- c(raw = "raw", `SMFnorm w1.0 btw-off` = "within",
+                `SMFnorm w1.0 btw1.0` = "both")
+    d <- d[arm %in% names(arm_of)]
+    d[, a := .lab(arm_of[arm], arm_labels)]
+    d[, rel_gap := rate_gap / ((mean_rate_A + mean_rate_B) / 2)]
+    setorder(d, rel_gap)
+    d[, s := sprintf("%s\ngap %.0f%%", gsub("M1", "", gsub(" vs ", "\nvs ", split_label)),
+                     100 * rel_gap)]
+    d[, s := factor(s, levels = unique(s))]
+    p <- ggplot(d, aes(s, FP, colour = a, shape = a, group = a)) +
+        geom_point(position = position_dodge(width = 0.5), size = 2.8) +
+        scale_y_continuous(trans = scales::pseudo_log_trans(base = 10, sigma = 1),
+                           breaks = c(0, 10, 100, 1000, 10000),
+                           labels = scales::comma) +
+        scale_colour_manual(values = arm_colors, drop = FALSE) +
+        scale_shape_manual(values = arm_shapes, drop = FALSE) +
+        labs(x = "Split of the four M1 replicates (gap in mean methylation between the halves)",
+             y = "False-positive calls (log scale)",
+             title = "Real data: replicates of one condition split two against two",
+             subtitle = "Both halves are the same biology, so every call is false.") +
+        theme_ms()
+    .save(p, "fig_real_null", 6.5, 4.2)
+    d[, .(split_label, rate_gap = signif(rate_gap, 3), relative_gap = signif(rel_gap, 3),
+          setting = arm_of[arm], FP, n_tests)]
 }
 
 
@@ -645,6 +694,11 @@ for (model in models) {
     x[, (num) := lapply(.SD, signif, 4), .SDcols = num]
     fwrite(x, file.path(out_dir, name))
     message("  wrote ", name)
+}
+real_null_tab <- plot_real_null()
+if (!is.null(real_null_tab)) {
+    fwrite(real_null_tab, file.path(out_dir, "table_real_null.csv"))
+    message("  wrote table_real_null.csv")
 }
 message("\n== tables")
 .write(tabs$null,  "table_null_false_positives.csv")
