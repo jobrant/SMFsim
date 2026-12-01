@@ -18,6 +18,13 @@
 # a multiplicative model. It is an upper bound on the technical spread where
 # replicates also differ biologically (separate cultures).
 #
+# Only the M-series replicates are separate labeling reactions. The public
+# NOMe-seq data have ONE library per cell type (stated in its paper), so the
+# files A, B, C of a cell line are the same library sequenced more than once
+# and cannot differ in efficiency. They are kept as a control: their spread
+# (about 1%) is what this estimate gives when efficiency is identical, so the
+# M-series spread is not measurement noise. The two are never pooled.
+#
 # The spread is also given within thirds of the bins by methylation level: a
 # purely multiplicative efficiency gives the same relative spread in each.
 #
@@ -45,7 +52,7 @@ m_series <- m_sheet[, .(dataset = "M-series", group = group_id,
 p_files <- list.files("data/prec-data/allc", pattern = "_GCH\\.tsv\\.gz$",
                       full.names = TRUE)
 p_sample <- sub("_cov1_GCH\\.tsv\\.gz$", "", basename(p_files))
-public <- data.table(dataset = "NOMe-seq (public)",
+public <- data.table(dataset = "NOMe-seq (public; one library per cell line)",
                      group = sub("[A-Z]$", "", p_sample), sample = p_sample,
                      file = p_files)
 samples <- rbind(m_series, public)
@@ -105,11 +112,7 @@ pooled <- function(d) {
                cv_hi = s * sqrt(df / stats::qchisq(0.025, df)),
                max_fold = max(d[, max(rel) / min(rel), by = group]$V1))
 }
-spread <- rbind(
-    levels_dt[, pooled(.SD), by = .(dataset, stratum)],
-    levels_dt[, pooled(copy(.SD)[, group := paste(dataset, group)]),
-              by = stratum][, dataset := "both"],
-    use.names = TRUE)
+spread <- levels_dt[, pooled(.SD), by = .(dataset, stratum)]
 num <- c("cv", "cv_lo", "cv_hi", "max_fold")
 spread[, (num) := lapply(.SD, signif, 3), .SDcols = num]
 fwrite(spread, file.path(out_dir, "efficiency_spread.csv"))
@@ -118,7 +121,9 @@ op <- options(width = 160)
 cat("\nSample levels (all bins), relative to the group mean\n")
 print(levels_dt[stratum == "all", .(dataset, group, sample, n_bins, median_bin_cov,
                                     level = round(level, 4), rel = round(rel, 3))])
-cat("\nPooled within-group spread of efficiency (CV, 95% interval)\n")
+cat("\nPooled within-group spread (CV, 95% interval). Efficiency spread for the\n",
+    "M-series; for the public NOMe-seq data, the noise floor of the estimate.\n", sep = "")
 print(spread[order(stratum != "all", dataset)])
-cat("\nFor comparison: random_sd05 has CV about 0.06, random_sd10 about 0.12.\n")
+cat("\nFor comparison: random_sd05 has CV about 0.06, random_sd10 about 0.12,\n",
+    "random_sd15 about 0.17.\n", sep = "")
 options(op)
