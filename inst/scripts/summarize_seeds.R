@@ -7,7 +7,7 @@
 # Expects  <base>/seed_<n>/<block>/{null_simulation_results.csv,
 #                                   spikein_simulation_results.csv,
 #                                   spikein_by_density.csv}
-# as written by the seeds array job (inst/slurm/bias_experiment_seeds), and
+# as written by the seeds array job (inst/slurm/bias_seeds), and
 # writes, per block,
 #   <base>/all_seeds/<block>/<table>_by_seed.csv        every seed, stacked
 #   <base>/all_seeds/<block>/<table>_across_seeds.csv   mean, sd, min, max, n_seeds

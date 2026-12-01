@@ -275,8 +275,9 @@ All commands run from a directory that holds `SMFsim/` (the source, loaded
 with `devtools::load_all`) and the data; SMFnorm must be installed.
 `SMFSIM_DATA_DIR` and `SMFSIM_SAMPLE_SHEET` point to the allc files and the
 sample sheet. Each `run_bias_experiment.R` call below is one seed of one
-efficiency model, genome-wide; on a cluster, run them as array tasks. A full
-run of the default blocks with all methods took about 3.5 hours and 48 GB.
+efficiency model, genome-wide. A full run of the default blocks with all
+methods took about 3.5 hours and 48 GB. The SLURM array scripts that ran
+these steps for the manuscript are in `inst/slurm/`, with their own README.
 
 **1. Main benchmark** (five seeds, two efficiency models):
 
@@ -384,8 +385,7 @@ In `inst/scripts/`. Each file's header gives its usage.
 | `diagnose_efficiency_M1_M2.R`, `diagnose_efficiency_Mseries_allpairs.R`, `diagnose_between_step_cost_M1_M2.R` | Efficiency and the between-group step on real group comparisons |
 | `run_alpha_sweep.R` | An earlier two-dimensional alpha grid; the manuscript sweeps use `run_bias_experiment.R` (step 3) |
 
-`inst/scripts/archive/` holds superseded drivers. `inst/slurm/` holds SLURM
-templates for an earlier version of the workflow.
+`inst/scripts/archive/` holds superseded drivers.
 
 ### Real data comparison
 
@@ -440,7 +440,7 @@ SMFsim/
 │   └── 08_seeds.R                   multi-seed runs and summaries
 ├── inst/
 │   ├── scripts/                     drivers, figures, calibration, diagnostics
-│   └── slurm/                       earlier SLURM templates
+│   └── slurm/                       the SLURM job scripts used for the manuscript
 ├── tests/testthat/
 ├── DESCRIPTION
 ├── NAMESPACE

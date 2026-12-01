@@ -1,55 +1,78 @@
-# SLURM templates
+# SLURM job scripts
 
-Submit from the **package root** (the directory containing `DESCRIPTION`), not
-from this directory — every script `cd`s to `$WORKDIR` and the R scripts call
-`devtools::load_all(".")`.
+The job scripts that produced the manuscript results, as they were run on
+HiPerGator (University of Florida), with the account, QOS and notification
+email replaced by placeholders. Before submitting, set:
 
-Fill in the four `EDIT ME` values at the top of each file: account, qos,
-workdir, and the R module name.
+- `YOUR_ACCOUNT`, `YOUR_QOS` and `YOUR_EMAIL` at the top of each script;
+- `module load R/4.5`;
+- the metilene path in `preflight.R` and in the R driver scripts.
 
-## Order
+## Layout they expect
 
-```bash
-mkdir -p logs
+The scripts are submitted from a working directory (the "manuscript root")
+that holds the SMFsim source, the data and a `jobs/` directory:
 
-# 1. Calibration gate. Do NOT skip - if the null is dirty, the sweep is waste.
-sbatch inst/slurm/validate_null.sbatch
-
-# 2. The grid: one cell per array task.
-ARRAY_JOB=$(sbatch --parsable inst/slurm/alpha_sweep_array.sbatch)
-
-# 3. Stitch + plots + separability report, after every cell succeeds.
-sbatch --dependency=afterok:$ARRAY_JOB inst/slurm/alpha_sweep_stitch.sbatch
-
-# 4. Lock the alphas from step 3, set them in the file, then the headline run.
-sbatch inst/slurm/bias_experiment.sbatch
+```
+<root>/
+├── SMFsim/            this repository
+├── data/m-series/     allc files and sample_sheet.csv
+├── jobs/              a copy of this directory
+└── results/           written by the jobs
 ```
 
-Step 4 refuses to start until `WITHIN_ALPHA` / `BETWEEN_ALPHA` are set to real
-values, and pre-flights every package (including ComBatMet) before committing
-to a multi-day job.
-
-## Array size must match the grid
-
-`--array=1-15` assumes the default 5 x 3 grid in `run_alpha_sweep.R`
-(`WITHIN_GRID` x `BETWEEN_GRID`). If you change either grid, change the array
-range to match. To check the cell count without running anything:
+SMFnorm must be installed. Set up and check with:
 
 ```bash
-Rscript -e 'length(seq(0.1,0.9,0.2)) * length(c(0.5,0.7,0.9))'
+cp -r SMFsim/inst/slurm jobs
+module load R/4.5
+source jobs/env.sh          # data paths; SMOKE=1 for a chromosome 1 trial run
+Rscript jobs/preflight.R    # packages, data files, metilene
 ```
 
-An out-of-range task id fails fast with an explicit error rather than running
-the wrong cell.
+Every script sources `jobs/env.sh`, which sets the data location and, with
+`SMOKE=1`, restricts the run to chromosome 1 and writes under
+`results/smoke/`.
 
-## Resume
+## Scripts
 
-Both scripts resume per cell: a cell whose `null_simulation_results.csv` and
-`spikein_simulation_results.csv` already exist is read from cache. So a
-partially-failed array can simply be resubmitted — finished cells are skipped.
-To force a cell to re-run, delete its `w<within>_b<between>/` directory.
+| Script | Tasks | What it runs | Results |
+|---|---|---|---|
+| `null_calibration.sbatch` | 1 | Calibration gate: a true null for every method. Run first | see the script |
+| `bias_seeds.sbatch` | 10 | Main benchmark: 2 efficiency models x seeds 42-46. One block set per submission (below) | `results/bias_experiment/<model>/seed_<n>/` |
+| `random_efficiency_50.sbatch` | 50 | Random efficiencies, seeds 101-150, raw and SMFnorm | `results/random_efficiency_50/` |
+| `random_efficiency.sbatch` | 20 | The same, seeds 101-120, all methods (first run) | `results/random_efficiency/` |
+| `alpha_sweep.sbatch` | 50 | `within_alpha` and `between_alpha`, 5 values x 5 seeds each | `results/alpha_sweep/` |
+| `real_null.sbatch` | 1 | Real-data null: M1 replicates split two against two | `results/real_null_M1/` |
+| `bin_sweep_sim.sbatch`, `bin_sweep_real.sbatch` | 12, 1 | SMFnorm's number of rate bins, on simulated and real data | see the scripts |
+| `old_configuration.sbatch` | 5 | The within-group scenarios under earlier versions of the benchmark | `results/old_configuration/` |
 
-## Concurrency
+## The main benchmark
 
-`--array=1-15%5` caps it at 5 simultaneous tasks. Worth using if the cluster is
-busy or if all 15 tasks reading the same `allc` files causes I/O contention.
+`bias_seeds.sbatch` runs the default blocks (`control_within`,
+`bias_parametric`). The other blocks are separate submissions of the same
+script, one block each, because `--export` splits its value at commas:
+
+```bash
+sbatch jobs/bias_seeds.sbatch
+sbatch --export=ALL,SMFSIM_BLOCKS=control_within_only jobs/bias_seeds.sbatch
+sbatch --export=ALL,SMFSIM_BLOCKS=bias_within_only    jobs/bias_seeds.sbatch
+sbatch --cpus-per-task=8 --export=ALL,SMFSIM_BLOCKS=broad_between jobs/bias_seeds.sbatch
+sbatch --export=ALL,SMFSIM_BLOCKS=broad_within        jobs/bias_seeds.sbatch
+```
+
+When all tasks have finished:
+
+```bash
+for MODEL in multiplicative logit; do
+    Rscript SMFsim/inst/scripts/summarize_seeds.R results/bias_experiment/$MODEL
+    Rscript SMFsim/inst/scripts/diagnose_spikein_calls.R results/bias_experiment/$MODEL
+done
+Rscript SMFsim/inst/scripts/make_manuscript_figures.R
+```
+
+The drivers load SMFsim from the source tree as each task starts, so do not
+edit `SMFsim/` while tasks are queued or running.
+
+The same steps without a scheduler are in the main README, under
+"Reproducing the manuscript results".
