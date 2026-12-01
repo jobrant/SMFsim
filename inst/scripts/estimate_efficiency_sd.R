@@ -1,0 +1,124 @@
+#!/usr/bin/env Rscript
+
+# estimate_efficiency_sd.R
+#
+# How much does labeling efficiency vary between samples in real data? The
+# random-efficiency scenarios (random_sd05, random_sd10) draw each sample's
+# efficiency with a relative spread (CV) of about 6% and 12%; this estimates
+# the same quantity from replicates.
+#
+# Replicates of one group share their biology, so a difference in their
+# overall GpC methylation level is taken as a difference in efficiency. Each
+# sample is reduced to methylated and total read counts per 1 kb bin, so
+# shallow whole-genome data and deeper data are treated the same way. Within
+# a group, over the bins with at least `min_cov` reads in every replicate,
+# a sample's level is the mean of its bin rates, and the spread is the SD of
+# log level around the group mean, pooled over groups (degrees of freedom =
+# samples - groups). On the log scale that SD is the CV of efficiency under
+# a multiplicative model. It is an upper bound on the technical spread where
+# replicates also differ biologically (separate cultures).
+#
+# The spread is also given within thirds of the bins by methylation level: a
+# purely multiplicative efficiency gives the same relative spread in each.
+#
+# Usage, from the manuscript root:
+#   Rscript SMFsim/inst/scripts/estimate_efficiency_sd.R [out_dir]
+# Datasets are set below. out_dir defaults to results/efficiency_sd; the
+# per-sample bin counts are cached there.
+
+suppressMessages(library(data.table))
+
+args <- commandArgs(trailingOnly = TRUE)
+out_dir <- if (length(args)) args[1] else "results/efficiency_sd"
+dir.create(file.path(out_dir, "bins"), recursive = TRUE, showWarnings = FALSE)
+
+bin_bp  <- 1000L
+min_cov <- 20L
+
+# --- Samples: dataset, group, sample, file ---------------------------------
+m_sheet <- fread("data/m-series/sample_sheet.csv")
+m_series <- m_sheet[, .(dataset = "M-series", group = group_id,
+                        sample = sub("^allc_", "", sample_id),
+                        file = file.path("data/m-series/allc", file_name))]
+# The NOMe-seq sample sheet names files that are not in the folder, so the
+# groups are read from the file names: <cell line><replicate letter>_cov1_GCH.
+p_files <- list.files("data/prec-data/allc", pattern = "_GCH\\.tsv\\.gz$",
+                      full.names = TRUE)
+p_sample <- sub("_cov1_GCH\\.tsv\\.gz$", "", basename(p_files))
+public <- data.table(dataset = "NOMe-seq (public)",
+                     group = sub("[A-Z]$", "", p_sample), sample = p_sample,
+                     file = p_files)
+samples <- rbind(m_series, public)
+stopifnot(all(file.exists(samples$file)))
+print(samples[, .(samples = .N), by = .(dataset, group)])
+
+# --- Per-sample counts in 1 kb bins (autosomes), cached --------------------
+bin_counts <- function(file, sample) {
+    cache <- file.path(out_dir, "bins", paste0(sample, ".tsv.gz"))
+    if (file.exists(cache)) return(fread(cache))
+    message("  binning ", sample)
+    awk <- sprintf(paste0(
+        "awk -F'\\t' '{c=$1; sub(/^chr/,\"\",c); if (c ~ /^[0-9]+$/) ",
+        "{k=c\"\\t\"int($2/%d); m[k]+=$5; n[k]+=$6}} ",
+        "END {for (k in n) print k\"\\t\"m[k]\"\\t\"n[k]}'"), bin_bp)
+    d <- fread(cmd = paste("zcat", shQuote(file), "|", awk), header = FALSE,
+               col.names = c("chr", "bin", "mc", "cov"))
+    fwrite(d, cache, sep = "\t")
+    d
+}
+
+# --- Per group: sample levels over the bins all replicates cover -----------
+group_levels <- function(g) {
+    counts <- lapply(seq_len(nrow(g)), function(i) {
+        d <- bin_counts(g$file[i], g$sample[i])[cov >= min_cov]
+        d[, .(chr, bin, rate = mc / cov, cov)]
+    })
+    common <- Reduce(function(a, b) merge(a, b, by = c("chr", "bin")),
+                     lapply(counts, function(d) d[, .(chr, bin)]))
+    rates <- sapply(counts, function(d) d[common, on = c("chr", "bin"), rate])
+    covs  <- sapply(counts, function(d) d[common, on = c("chr", "bin"), cov])
+    colnames(rates) <- g$sample
+    # Thirds of the common bins by their mean rate across the replicates.
+    third <- cut(rank(rowMeans(rates), ties.method = "first"),
+                 breaks = 3, labels = c("low", "middle", "high"))
+    one <- function(idx, stratum) data.table(
+        dataset = g$dataset[1], group = g$group[1], sample = g$sample,
+        stratum = stratum, n_bins = sum(idx),
+        median_bin_cov = apply(covs[idx, , drop = FALSE], 2, stats::median),
+        level = colMeans(rates[idx, , drop = FALSE]))
+    rbind(one(rep(TRUE, nrow(rates)), "all"),
+          rbindlist(lapply(levels(third), function(s) one(third == s, s))))
+}
+
+levels_dt <- rbindlist(lapply(split(samples, by = c("dataset", "group")),
+                              group_levels))
+levels_dt[, rel := level / exp(mean(log(level))), by = .(dataset, group, stratum)]
+levels_dt[, dev := log(rel)]
+fwrite(levels_dt, file.path(out_dir, "sample_levels.csv"))
+
+# --- Pooled within-group spread ---------------------------------------------
+pooled <- function(d) {
+    df <- nrow(d) - uniqueN(d$group)
+    s <- sqrt(sum(d$dev^2) / df)
+    data.table(groups = uniqueN(d$group), samples = nrow(d), df = df, cv = s,
+               cv_lo = s * sqrt(df / stats::qchisq(0.975, df)),
+               cv_hi = s * sqrt(df / stats::qchisq(0.025, df)),
+               max_fold = max(d[, max(rel) / min(rel), by = group]$V1))
+}
+spread <- rbind(
+    levels_dt[, pooled(.SD), by = .(dataset, stratum)],
+    levels_dt[, pooled(copy(.SD)[, group := paste(dataset, group)]),
+              by = stratum][, dataset := "both"],
+    use.names = TRUE)
+num <- c("cv", "cv_lo", "cv_hi", "max_fold")
+spread[, (num) := lapply(.SD, signif, 3), .SDcols = num]
+fwrite(spread, file.path(out_dir, "efficiency_spread.csv"))
+
+op <- options(width = 160)
+cat("\nSample levels (all bins), relative to the group mean\n")
+print(levels_dt[stratum == "all", .(dataset, group, sample, n_bins, median_bin_cov,
+                                    level = round(level, 4), rel = round(rel, 3))])
+cat("\nPooled within-group spread of efficiency (CV, 95% interval)\n")
+print(spread[order(stratum != "all", dataset)])
+cat("\nFor comparison: random_sd05 has CV about 0.06, random_sd10 about 0.12.\n")
+options(op)
