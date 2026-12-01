@@ -5,10 +5,12 @@
 
 
 # Plotting theme ----------------------------------------------------------
+# Shared by 06_additional_figures.R and 07_real_data_comparison.R.
 theme_manuscript <- function(base_size = 12) {
   theme_minimal(base_size = base_size) +
     theme(
       plot.title = element_text(face = "bold", size = base_size + 2),
+      plot.subtitle = element_text(size = base_size, color = "grey40"),
       strip.text = element_text(face = "bold", size = base_size),
       legend.position = "bottom",
       panel.grid.minor = element_blank(),
@@ -26,7 +28,7 @@ method_colors <- c(
 )
 
 method_labels <- c(
-  "raw"         = "Raw (no normalization)",
+  "raw"         = "Raw",
   "downsampled" = "Downsampled",
   "SMFnorm"   = "SMFnorm",
   "ComBatMet"   = "ComBatMet",

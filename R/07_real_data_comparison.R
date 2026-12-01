@@ -130,16 +130,23 @@ format_real_data <- function(real_data) {
 #' Run all normalization methods on real two-group data
 #'
 #' @param real_data List from load_real_data().
-#' @param methods Character vector of methods to run.
-#' @param SMFnorm_params Named list of SMFnorm parameters.
+#' ComBat-met is not run on real data: its batch labels are derived from the
+#' simulated efficiencies (see `.efficiency_batch()`), which real samples do
+#' not have.
+#'
+#' @param methods Character vector of methods to run: "raw", "downsampled",
+#'   "SMFnorm".
+#' @param SMFnorm_params Named list of SMFnorm parameters: `within_alpha`,
+#'   `between_alpha`, `min_coverage` and `rate_between_groups` (default TRUE,
+#'   as in [parse_args()]).
 #' @return Named list of results per method, each with $data (split by group).
 run_all_methods_real <- function(real_data,
-                                 methods = c("raw", "downsampled",
-                                             "SMFnorm", "ComBatMet"),
+                                 methods = c("raw", "downsampled", "SMFnorm"),
                                  SMFnorm_params = list(
-                                   within_alpha = 0.3,
-                                   between_alpha = 0.9,
-                                   min_coverage = 10
+                                   within_alpha = 1.0,
+                                   between_alpha = 1.0,
+                                   min_coverage = 10,
+                                   rate_between_groups = TRUE
                                  )) {
   group_A_name <- real_data$group_names[1]
   group_B_name <- real_data$group_names[2]
@@ -215,54 +222,12 @@ run_all_methods_real <- function(real_data,
             data_list = split_data,
             normalize_rates = TRUE,
             rate_within_groups = SMFnorm_params$rate_within_groups %||% TRUE,
-            rate_between_groups = SMFnorm_params$rate_between_groups %||% FALSE,
+            rate_between_groups = SMFnorm_params$rate_between_groups %||% TRUE,
             within_alpha = SMFnorm_params$within_alpha,
             between_alpha = SMFnorm_params$between_alpha,
             min_coverage = SMFnorm_params$min_coverage
           )
           list(method = "SMFnorm", data = normalized)
-        },
-
-        ComBatMet = {
-          message("Method: ComBatMet (manual mean-only)")
-          all_samples <- lapply(c(data_A, data_B), data.table::copy)
-          names(all_samples) <- c(names(data_A), names(data_B))
-          n_A <- length(data_A)
-          nc <- length(all_samples)
-
-          rate_matrix <- do.call(cbind, lapply(all_samples,
-                                               function(dt) as.numeric(dt$rate)))
-          colnames(rate_matrix) <- names(all_samples)
-
-          rate_matrix[rate_matrix < 1e-6] <- 1e-6
-          rate_matrix[rate_matrix > (1 - 1e-6)] <- 1 - 1e-6
-
-          logit_rates <- rate_matrix
-          logit_rates[] <- log(rate_matrix / (1 - rate_matrix))
-
-          grand_mean <- rowMeans(logit_rates)
-          batch_A_mean <- rowMeans(logit_rates[, 1:n_A, drop = FALSE])
-          batch_B_mean <- rowMeans(logit_rates[, (n_A+1):nc, drop = FALSE])
-
-          adjusted <- logit_rates
-          adjusted[, 1:n_A] <- adjusted[, 1:n_A] - batch_A_mean + grand_mean
-          adjusted[, (n_A+1):nc] <- adjusted[, (n_A+1):nc] - batch_B_mean + grand_mean
-
-          adjusted_rates <- adjusted
-          adjusted_rates[] <- 1 / (1 + exp(-adjusted))
-
-          result_samples <- lapply(seq_len(nc), function(i) {
-            out <- copy(all_samples[[i]])
-            out[, rate := adjusted_rates[, i]]
-            out[, mc := as.integer(round(cov * rate))]
-            return(out)
-          })
-          names(result_samples) <- names(all_samples)
-
-          split_data <- list()
-          split_data[[group_A_name]] <- result_samples[seq_len(n_A)]
-          split_data[[group_B_name]] <- result_samples[seq(n_A + 1, nc)]
-          list(method = "ComBatMet", data = split_data)
         },
 
         stop("Unknown method: ", m)
@@ -500,27 +465,8 @@ classify_method_dmrs <- function(dmr_list,
 
 
 # Visualization -----------------------------------------------------------
-
-theme_manuscript <- function(base_size = 12) {
-  theme_minimal(base_size = base_size) +
-    theme(
-      plot.title = element_text(face = "bold", size = base_size + 2),
-      plot.subtitle = element_text(size = base_size, color = "grey40"),
-      strip.text = element_text(face = "bold", size = base_size),
-      legend.position = "bottom",
-      panel.grid.minor = element_blank(),
-      panel.border = element_rect(fill = NA, color = "grey80")
-    )
-}
-
-method_colors <- c(
-  "raw"         = "#E41A1C",
-  "downsampled" = "#377EB8",
-  "SMFnorm"   = "#4DAF4A",
-  "ComBatMet"   = "#984EA3",
-  "ComBatMet_balanced" = "#984EA3",
-  "ComBatMet_median"   = "#FF7F00"
-)
+# theme_manuscript(), method_colors and .save_figure() are defined in
+# 05_plot_results.R.
 
 
 #' Bar plot of total DMR counts per method
@@ -659,14 +605,6 @@ plot_overlap_heatmap <- function(overlap_dt, out_dir = NULL) {
 }
 
 
-.save_figure <- function(plot, name, out_dir, width = 8, height = 6) {
-  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-  ggsave(file.path(out_dir, paste0(name, ".pdf")), plot,
-         width = width, height = height, device = "pdf")
-  ggsave(file.path(out_dir, paste0(name, ".png")), plot,
-         width = width, height = height, dpi = 300, device = "png")
-  message(sprintf("Saved: %s", name))
-}
 
 
 # Main pipeline -----------------------------------------------------------
@@ -689,7 +627,14 @@ run_real_data_comparison <- function(config,
   real_data <- load_real_data(config, group_A, group_B)
 
   # Step 2: Run all methods
-  method_results <- run_all_methods_real(real_data)
+  method_results <- run_all_methods_real(
+    real_data,
+    SMFnorm_params = list(
+      within_alpha = config$within_alpha %||% 1.0,
+      between_alpha = config$between_alpha %||% 1.0,
+      min_coverage = config$min_coverage %||% 10,
+      rate_between_groups = config$rate_between_groups %||% TRUE
+    ))
 
   # Step 3: Call DMRs for each method
   message("\n", strrep("=", 60))

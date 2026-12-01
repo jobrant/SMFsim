@@ -6,16 +6,23 @@
 \usage{
 run_all_methods_real(
   real_data,
-  methods = c("raw", "downsampled", "SMFnorm", "ComBatMet"),
-  SMFnorm_params = list(within_alpha = 0.3, between_alpha = 0.9, min_coverage = 10)
+  methods = c("raw", "downsampled", "SMFnorm"),
+  SMFnorm_params = list(within_alpha = 1, between_alpha = 1, min_coverage = 10,
+    rate_between_groups = TRUE)
 )
 }
 \arguments{
-\item{real_data}{List from load_real_data().}
+\item{real_data}{List from load_real_data().
+ComBat-met is not run on real data: its batch labels are derived from the
+simulated efficiencies (see \code{.efficiency_batch()}), which real samples do
+not have.}
 
-\item{methods}{Character vector of methods to run.}
+\item{methods}{Character vector of methods to run: "raw", "downsampled",
+"SMFnorm".}
 
-\item{SMFnorm_params}{Named list of SMFnorm parameters.}
+\item{SMFnorm_params}{Named list of SMFnorm parameters: \code{within_alpha},
+\code{between_alpha}, \code{min_coverage} and \code{rate_between_groups} (default TRUE,
+as in \code{\link[=parse_args]{parse_args()}}).}
 }
 \value{
 Named list of results per method, each with $data (split by group).

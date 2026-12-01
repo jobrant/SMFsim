@@ -5,38 +5,9 @@
 
 
 # Plotting theme and shared aesthetics ------------------------------------
-theme_manuscript <- function(base_size = 12) {
-  theme_minimal(base_size = base_size) +
-    theme(
-      plot.title = element_text(face = "bold", size = base_size + 2),
-      plot.subtitle = element_text(size = base_size, color = "grey40"),
-      strip.text = element_text(face = "bold", size = base_size),
-      legend.position = "bottom",
-      panel.grid.minor = element_blank(),
-      panel.border = element_rect(fill = NA, color = "grey80")
-    )
-}
-
-method_colors <- c(
-  "raw"         = "#E41A1C",
-  "downsampled" = "#377EB8",
-  "SMFnorm"   = "#4DAF4A",
-  "ComBatMet"   = "#984EA3",
-  "ComBatMet_balanced" = "#984EA3",
-  "ComBatMet_median"   = "#FF7F00"
-)
-
-method_labels <- c(
-  "raw"         = "Raw",
-  "downsampled" = "Downsampled",
-  "SMFnorm"   = "SMFnorm",
-  "ComBatMet"   = "ComBatMet",
-  "ComBatMet_balanced" = "ComBatMet (balanced batches)",
-  "ComBatMet_median"   = "ComBatMet (median-split batches)"
-)
-
-# scenario_labels / .scenario_factor / .scenario_label are defined in
-# 05_plot_results.R and shared across both figure files.
+# theme_manuscript(), method_colors, method_labels, .save_figure(),
+# scenario_labels, .scenario_factor and .scenario_label are defined in
+# 05_plot_results.R and shared across the figure files.
 
 
 # Figure 6: Side-by-side sensitivity + precision panels -------------------
@@ -239,19 +210,6 @@ plot_f1_lines <- function(spikein_dt, out_dir = NULL) {
 }
 
 
-# Helper ------------------------------------------------------------------
-
-.save_figure <- function(plot, name, out_dir, width = 8, height = 6) {
-  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-
-  pdf_path <- file.path(out_dir, paste0(name, ".pdf"))
-  png_path <- file.path(out_dir, paste0(name, ".png"))
-
-  ggsave(pdf_path, plot, width = width, height = height, device = "pdf")
-  ggsave(png_path, plot, width = width, height = height, dpi = 300, device = "png")
-
-  message(sprintf("Saved: %s (.pdf + .png)", name))
-}
 
 
 # Generate all additional figures -----------------------------------------
