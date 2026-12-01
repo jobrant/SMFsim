@@ -39,6 +39,15 @@
 # base_dir defaults to results/bias_experiment, out_dir to
 # results/figures/manuscript.
 #
+# When their results exist it also writes
+#   fig_bias_settings_<model>      raw vs SMFnorm within-only vs within +
+#                                  between in the bias scenarios (block
+#                                  bias_within_only), table_bias_settings.csv
+#   fig_random_efficiency_<model>  the random-efficiency scenarios against
+#                                  the chance gap between the group means
+#                                  (<dirname(base_dir)>/random_efficiency/, or
+#                                  SMFSIM_RANDOM), table_random_efficiency.csv
+#
 # When the alpha sweep has been run (jobs/alpha_sweep, results under
 # <dirname(base_dir)>/alpha_sweep/<model>/<within|between>_<alpha>/seed_<n>/,
 # or the directory in SMFSIM_ALPHA_SWEEP), it also writes
@@ -464,9 +473,151 @@ plot_alpha <- function(model, sweep) {
 }
 
 
+# 5. The three settings under a between-group bias ---------------------------
+
+plot_bias_settings <- function(model, effect = 0.15) {
+    arms <- function(file) {
+        b <- .read(model, "bias_parametric", file)
+        w <- .read(model, "bias_within_only", file)
+        if (is.null(b) || is.null(w)) return(NULL)
+        rbind(b[method == "raw"][, arm := "raw"],
+              w[method == "SMFnorm"][, arm := "within"],
+              b[method == "SMFnorm"][, arm := "both"], fill = TRUE)
+    }
+    n <- arms("null_by_seed.csv")
+    s <- arms("spikein_by_seed.csv")
+    if (is.null(n) || is.null(s)) return(NULL)
+    s <- s[abs(effect_size - effect) < 1e-8]
+    d <- rbind(n[, .(seed, scenario, arm, measure = "fp", value = as.numeric(FP))],
+               s[, .(seed, scenario = efficiency_scenario, arm,
+                     measure = "sensitivity", value = sensitivity)])
+    d[, `:=`(a = .lab(arm, arm_labels), s = .lab(scenario, scenario_labels))]
+    mean_d <- d[, .(value = mean(value)), by = .(measure, s, a)]
+    dodge <- position_dodge(width = 0.55)
+    panel <- function(meas, ylab, title, log = FALSE) {
+        p <- ggplot(d[measure == meas], aes(s, value, colour = a, shape = a, group = a)) +
+            geom_point(position = dodge, size = 0.9, alpha = 0.45) +
+            geom_point(data = mean_d[measure == meas], position = dodge, size = 2.6) +
+            scale_colour_manual(values = arm_colors, drop = FALSE) +
+            scale_shape_manual(values = arm_shapes, drop = FALSE) +
+            labs(x = NULL, y = ylab, title = title) +
+            theme_ms() + theme(plot.title = element_text(size = rel(0.95)))
+        if (log) {
+            p + scale_y_continuous(
+                trans = scales::pseudo_log_trans(base = 10, sigma = 1),
+                breaks = c(0, 10, 100, 1000, 10000), labels = scales::comma)
+        } else {
+            p + scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25))
+        }
+    }
+    p <- panel("fp", "False-positive calls (null, log scale)",
+               "False calls when the groups do not differ", log = TRUE) +
+        panel("sensitivity", "Share of planted regions called",
+              sprintf("Planted regions found (difference %.2f)", effect)) +
+        plot_layout(guides = "collect") +
+        plot_annotation(
+            title = "Within-group normalization alone does not remove a between-group bias",
+            subtitle = paste0(tools::toTitleCase(model), " efficiency model. ",
+                              "Large symbols: mean of ", uniqueN(d$seed),
+                              " seeds; small: each seed."),
+            theme = theme_ms()) &
+        theme(legend.position = "bottom")
+    .save(p, paste0("fig_bias_settings_", model), 9, 4)
+    d[, model := model]
+    .across(d, "value", c("model", "scenario", "arm", "measure"))
+}
+
+
+# 6. Random per-sample efficiency --------------------------------------------
+
+random_dir <- Sys.getenv("SMFSIM_RANDOM", file.path(dirname(base), "random_efficiency"))
+random_labels <- c(random_sd05 = "Efficiency sd 0.05 between samples",
+                   random_sd10 = "Efficiency sd 0.10 between samples")
+
+# One row per seed (one simulated experiment), scenario and method: the gap
+# between the group mean efficiencies that chance produced, null false
+# positives and sensitivity at `effect`. SMFnorm appears twice.
+.random_data <- function(model, effect = 0.15) {
+    out <- list()
+    for (d in Sys.glob(file.path(random_dir, model, "seed_*"))) {
+        ef <- file.path(d, "random_between", "random_efficiencies.csv")
+        if (!file.exists(ef)) next
+        gap <- fread(ef)[, .(gap = mean(efficiency[group == "A"]) -
+                                 mean(efficiency[group == "B"])), by = scenario]
+        one <- function(block, relabel = NULL) {
+            nf <- file.path(d, block, "null_simulation_results.csv")
+            sf <- file.path(d, block, "spikein_simulation_results.csv")
+            if (!file.exists(nf) || !file.exists(sf)) return(NULL)
+            n <- fread(nf)[, .(scenario, method, FP)]
+            sp <- fread(sf)[abs(effect_size - effect) < 1e-8,
+                            .(scenario = efficiency_scenario, method,
+                              sensitivity)]
+            x <- merge(n, sp, by = c("scenario", "method"))
+            if (!is.null(relabel)) x <- x[method == "SMFnorm"][, method := relabel]
+            x
+        }
+        x <- rbind(one("random_between"), one("random_within", "SMFnorm_within"))
+        if (is.null(x)) next
+        x <- merge(x, gap, by = "scenario")
+        x[, seed := as.integer(sub("^seed_", "", basename(d)))]
+        out[[length(out) + 1]] <- x
+    }
+    rbindlist(out)
+}
+
+plot_random <- function(model, effect = 0.15) {
+    d <- .random_data(model, effect)
+    if (!nrow(d)) return(NULL)
+    arm_of <- c(raw = "raw", SMFnorm_within = "within", SMFnorm = "both")
+    dd <- d[method %in% names(arm_of)]
+    dd[, `:=`(a = .lab(arm_of[method], arm_labels),
+              s = .lab(scenario, random_labels), agap = abs(gap))]
+    panel <- function(y, ylab, log = FALSE, last = FALSE) {
+        p <- ggplot(dd, aes(agap, .data[[y]], colour = a, shape = a)) +
+            geom_point(size = 1.8, alpha = 0.85) +
+            facet_grid(. ~ s) +
+            scale_colour_manual(values = arm_colors, drop = FALSE) +
+            scale_shape_manual(values = arm_shapes, drop = FALSE) +
+            labs(x = if (last) "Chance gap between the group mean efficiencies"
+                     else NULL, y = ylab) +
+            theme_ms() + theme(panel.spacing = unit(14, "pt"),
+                               panel.grid.major.x = element_line(colour = grid_col,
+                                                                 linewidth = 0.3))
+        if (!last) p <- p + theme(axis.text.x = element_blank())
+        else p <- p + theme(strip.text = element_blank())
+        if (log) {
+            p + scale_y_continuous(
+                trans = scales::pseudo_log_trans(base = 10, sigma = 1),
+                breaks = c(0, 10, 100, 1000, 10000), labels = scales::comma)
+        } else {
+            p + scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25))
+        }
+    }
+    p <- panel("FP", "False-positive calls\n(null, log scale)", log = TRUE) /
+        panel("sensitivity", sprintf("Planted regions called\n(difference %.2f)",
+                                     effect), last = TRUE) +
+        plot_layout(guides = "collect") +
+        plot_annotation(
+            title = "With random sample efficiencies, false calls follow the chance gap between groups",
+            subtitle = paste0(
+                "Every sample's efficiency drawn from one distribution, whichever group it is in.\n",
+                "Each symbol is one simulated experiment (", uniqueN(dd$seed), " per panel). ",
+                tools::toTitleCase(model), " model."),
+            theme = theme_ms()) &
+        theme(legend.position = "bottom")
+    .save(p, paste0("fig_random_efficiency_", model), 7.8, 5.4)
+    d[, model := model]
+    setcolorder(d, c("model", "scenario", "seed", "gap", "method"))
+    setorder(d, scenario, seed, method)
+    d[]
+}
+
+
 # Run -----------------------------------------------------------------------
 
-tabs <- list(null = list(), sens = list(), broad = list(), alpha = list())
+tabs <- list(null = list(), sens = list(), broad = list(), alpha = list(),
+             bias = list())
+random_tab <- list()
 for (model in models) {
     message("\n== ", model)
     tabs$null[[model]] <- plot_null(model)
@@ -479,6 +630,8 @@ for (model in models) {
         "Detecting planted differences when efficiency differs within groups",
         note = .within_note(model))
     tabs$broad[[model]] <- plot_broad(model)
+    tabs$bias[[model]] <- plot_bias_settings(model)
+    random_tab[[model]] <- plot_random(model)
     for (sweep in c("within", "between")) {
         tabs$alpha[[paste(model, sweep)]] <- plot_alpha(model, sweep)
     }
@@ -498,3 +651,9 @@ message("\n== tables")
 .write(tabs$sens,  "table_spikein_sensitivity.csv")
 .write(tabs$broad, "table_broad_tradeoff.csv")
 .write(tabs$alpha, "table_alpha_sweep.csv")
+.write(tabs$bias,  "table_bias_settings.csv")
+random_tab <- rbindlist(random_tab, fill = TRUE)
+if (nrow(random_tab)) {
+    fwrite(random_tab, file.path(out_dir, "table_random_efficiency.csv"))
+    message("  wrote table_random_efficiency.csv")
+}
