@@ -53,6 +53,11 @@
 #                                  <dirname(base_dir)>/real_null_M1/ or
 #                                  SMFSIM_REAL_NULL), table_real_null.csv
 #
+# The main-text figures combine these, without titles and with panel letters:
+#   fig_main_benchmark_<model>       null false positives; sensitivity (called)
+#   fig_main_efficiency_gap_<model>  random efficiencies; the real-data null
+#   fig_main_broad_tradeoff_<model>  the broad-difference trade-off
+#
 # When the alpha sweep has been run (jobs/alpha_sweep, results under
 # <dirname(base_dir)>/alpha_sweep/<model>/<within|between>_<alpha>/seed_<n>/,
 # or the directory in SMFSIM_ALPHA_SWEEP), it also writes
@@ -123,7 +128,11 @@ theme_ms <- function(base_size = 9) {
               plot.background = element_rect(fill = "white", colour = NA))
 }
 
-.save <- function(p, name, width, height) {
+# Every figure is also kept in `built`, for the composed main-text figures.
+built <- new.env()
+.save <- function(p, name, width, height, write = TRUE) {
+    assign(name, p, envir = built)
+    if (!write) return(invisible())
     for (ext in c("png", "pdf")) {
         ggsave(file.path(out_dir, paste0(name, ".", ext)), p, width = width,
                height = height, dpi = 300, bg = "white")
@@ -243,10 +252,11 @@ measure_labels <- c(
     d[]
 }
 
-plot_sensitivity <- function(model, block, name, title, note = NULL) {
+plot_sensitivity <- function(model, block, name, title, note = NULL,
+                             measures = names(measure_labels), write = TRUE) {
     d <- .sens_data(model, block)
     if (is.null(d) || !nrow(d)) return(NULL)
-    d <- d[!is.na(sensitivity)]
+    d <- d[!is.na(sensitivity) & measure %in% measures]
     d[, `:=`(m = .lab(method, method_labels),
              s = .lab(scenario, gsub("\n", " ", scenario_labels)),
              meas = .lab(measure, measure_labels))]
@@ -271,7 +281,8 @@ plot_sensitivity <- function(model, block, name, title, note = NULL) {
         theme_ms() +
         theme(strip.text.y = element_text(face = "plain", angle = 270, hjust = 0.5),
               panel.spacing = unit(12, "pt"))
-    .save(p, name, 7.2, 4.6)
+    if (length(measures) == 1) p <- p + facet_grid(. ~ s)
+    .save(p, name, 7.2, 4.6, write = write)
     .across(d, "sensitivity", c("model", "block", "scenario", "effect_size",
                                 "method", "measure"))
 }
@@ -540,9 +551,10 @@ random_dir <- Sys.getenv("SMFSIM_RANDOM", local({
     big <- file.path(dirname(base), "random_efficiency_50")
     if (dir.exists(big)) big else file.path(dirname(base), "random_efficiency")
 }))
-random_labels <- c(random_sd05 = "Efficiency sd 0.05 between samples",
-                   random_sd10 = "Efficiency sd 0.10 between samples",
-                   random_sd15 = "Efficiency sd 0.15 between samples")
+# SD of the distribution drawn from, and the CV the truncated draws have.
+random_labels <- c(random_sd05 = "Efficiency SD 0.05 (CV 0.06)",
+                   random_sd10 = "Efficiency SD 0.10 (CV 0.12)",
+                   random_sd15 = "Efficiency SD 0.15 (CV 0.17)")
 
 # One row per seed (one simulated experiment), scenario and method: the gap
 # between the group mean efficiencies that chance produced, null false
@@ -662,6 +674,63 @@ plot_real_null <- function() {
 }
 
 
+# 8. Main-text figures --------------------------------------------------------
+
+# The figures above, combined into the main-text figures: no titles (the
+# legends carry them), panel letters, 7.2 in wide.
+.bare <- function(p) {
+    if (inherits(p, "patchwork")) {
+        p$patches$annotation$title <- NULL
+        p$patches$annotation$subtitle <- NULL
+        p
+    } else {
+        p + labs(title = NULL, subtitle = NULL)
+    }
+}
+.get <- function(name) {
+    if (exists(name, envir = built, inherits = FALSE)) .bare(get(name, envir = built))
+}
+.tagged <- function(p) {
+    p + plot_annotation(tag_levels = "A") &
+        theme(plot.tag = element_text(face = "bold", size = 11))
+}
+.no_legend <- function(p) {
+    if (inherits(p, "patchwork")) p & theme(legend.position = "none")
+    else p + theme(legend.position = "none")
+}
+
+plot_main <- function(model) {
+    # Benchmark: false positives and sensitivity, all methods. One legend.
+    a <- .get(paste0("fig_null_false_positives_", model))
+    b <- .get(paste0("main_sensitivity_", model))
+    if (!is.null(a) && !is.null(b)) {
+        p <- wrap_plots(.no_legend(a), b, ncol = 1, heights = c(1, 0.8))
+        .save(.tagged(p), paste0("fig_main_benchmark_", model), 7.2, 6.2)
+    }
+    # Why the between-group step matters: random efficiencies and real data.
+    r <- .get(paste0("fig_random_efficiency_", model))
+    n <- .get("fig_real_null")
+    if (!is.null(r) && !is.null(n) && model == "multiplicative") {
+        n <- n + labs(x = "Split of the four replicates (relative gap in mean methylation)",
+                      y = "False-positive calls\n(log scale)")
+        p <- wrap_plots(.no_legend(r), n, ncol = 1, heights = c(2.2, 1))
+        .save(.tagged(p), paste0("fig_main_efficiency_gap_", model), 7.2, 7.4)
+    }
+    # What the between-group step costs: broad biological differences. The
+    # y axes say what each panel is, so the panel titles go too.
+    br <- .get(paste0("fig_broad_tradeoff_", model))
+    if (!is.null(br)) {
+        br[[3]] <- br[[3]] + labs(y = "Planted regions called\n(difference 0.15)")
+        br <- br &
+            scale_x_discrete(labels = function(x) sub(
+                "30%, with\nefficiency bias", "30% +\nbias", x, fixed = TRUE)) &
+            labs(title = NULL, x = "Share of genome that differs") &
+            theme(legend.position = "bottom")
+        .save(.tagged(br), paste0("fig_main_broad_tradeoff_", model), 7.2, 3.5)
+    }
+}
+
+
 # Run -----------------------------------------------------------------------
 
 tabs <- list(null = list(), sens = list(), broad = list(), alpha = list(),
@@ -674,6 +743,8 @@ for (model in models) {
         model, "bias_parametric", paste0("fig_spikein_sensitivity_", model),
         "Detecting planted differences under a between-group efficiency bias",
         note = "within + between")
+    plot_sensitivity(model, "bias_parametric", paste0("main_sensitivity_", model),
+                     NULL, measures = "called", write = FALSE)
     tabs$sens[[paste(model, "within")]] <- plot_sensitivity(
         model, "control_within", paste0("fig_spikein_sensitivity_within_", model),
         "Detecting planted differences when efficiency differs within groups",
@@ -700,6 +771,8 @@ if (!is.null(real_null_tab)) {
     fwrite(real_null_tab, file.path(out_dir, "table_real_null.csv"))
     message("  wrote table_real_null.csv")
 }
+message("\n== main-text figures")
+for (model in models) plot_main(model)
 message("\n== tables")
 .write(tabs$null,  "table_null_false_positives.csv")
 .write(tabs$sens,  "table_spikein_sensitivity.csv")
