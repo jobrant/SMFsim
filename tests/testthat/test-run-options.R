@@ -12,7 +12,7 @@ test_that("parse_args takes the input location from the environment", {
 
     Sys.unsetenv(vars)
     cfg <- parse_args(character(0))
-    expect_identical(cfg$data_dir, "data/allc_methylseq4.2_clip5")
+    expect_identical(cfg$data_dir, "data/allc")
     expect_identical(cfg$sample_sheet, "data/sample_sheet.csv")
 
     Sys.setenv(SMFSIM_DATA_DIR = "d/allc", SMFSIM_SAMPLE_SHEET = "d/sheet.csv")

@@ -62,8 +62,7 @@ if (requireNamespace("devtools", quietly = TRUE) && file.exists("SMFsim/DESCRIPT
 # === EDIT THESE FOR YOUR ENVIRONMENT =====================================
 config <- parse_args()
 # Input location comes from parse_args(): SMFSIM_DATA_DIR / SMFSIM_SAMPLE_SHEET,
-# or --data_dir / --sample_sheet, else data/allc_methylseq4.2_clip5 and
-# data/sample_sheet.csv.
+# or --data_dir / --sample_sheet, else data/allc and data/sample_sheet.csv.
 config$metilene_path <- "/apps/metilene/0.2.8/metilene"
 config$wt_group_id   <- "M1"
 # Override with SMFSIM_OUTPUT (e.g. for robustness runs) instead of editing this.

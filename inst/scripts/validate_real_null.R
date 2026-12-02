@@ -20,7 +20,7 @@
 #   REAL_NULL_CHR     chromosome regex, e.g. '^(chr)?1$'      (default: all
 #                     standard chromosomes; chr1 takes ~10 min, the genome
 #                     several hours)
-#   REAL_NULL_DATA    allc directory, e.g. data/allc_methylseq4.2_clip5
+#   REAL_NULL_DATA    allc directory, e.g. data/m-series/allc
 #                     (default: parse_args() data_dir, i.e. data/allc)
 #   REAL_NULL_OUT     output directory  (default results/real_null_<group>[_chr])
 #   SMFSIM_OVERWRITE  1 to write into a non-empty output directory

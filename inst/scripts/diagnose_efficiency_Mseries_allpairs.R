@@ -218,5 +218,4 @@ ggsave(file.path(config$output_dir, "fig_offset_ranking_all_pairs.pdf"),
 message("\nDone. Per-pair folders + master summary in: ",
         normalizePath(config$output_dir, winslash = "/"))
 message("\nNext step: any pair with between_within_ratio >> 1 (and high offset_score)")
-message("is an artifact candidate -- run inst/scripts/run_real_data_parameter_test.R")
-message("on that pair (set group_A/group_B) to show between-group correction efficacy.")
+message("is an artifact candidate for between-group correction.")

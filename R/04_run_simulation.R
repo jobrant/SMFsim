@@ -35,7 +35,7 @@ parse_args <- function(args = commandArgs(trailingOnly = TRUE)) {
     # Input location. SMFSIM_DATA_DIR and SMFSIM_SAMPLE_SHEET set these for a
     # whole run without editing any script; --data_dir / --sample_sheet
     # override both.
-    data_dir      = Sys.getenv("SMFSIM_DATA_DIR", "data/allc_methylseq4.2_clip5"),
+    data_dir      = Sys.getenv("SMFSIM_DATA_DIR", "data/allc"),
     sample_sheet  = Sys.getenv("SMFSIM_SAMPLE_SHEET", "data/sample_sheet.csv"),
     # Regex of chromosomes to keep, e.g. "^(chr)?1$" for a quick chr1 run.
     # NULL = all standard chromosomes (see prepare_wt_replicates()).

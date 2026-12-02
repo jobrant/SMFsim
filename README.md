@@ -386,10 +386,7 @@ In `inst/scripts/`. Each file's header gives its usage.
 | `diagnose_combatmet_batch_labels.R` | Whether ComBat-met's false positives come from the batch labels |
 | `diagnose_metilene_qvalues.R`, `retabulate_metilene.R` | Which p-value metilene corrects; recomputing significance from saved output |
 | `diagnose_old_configuration.R` | The within-group scenarios under earlier versions of the benchmark |
-| `diagnose_efficiency_M1_M2.R`, `diagnose_efficiency_Mseries_allpairs.R`, `diagnose_between_step_cost_M1_M2.R` | Efficiency and the between-group step on real group comparisons |
-| `run_alpha_sweep.R` | An earlier two-dimensional alpha grid; the manuscript sweeps use `run_bias_experiment.R` (step 3) |
-
-`inst/scripts/archive/` holds superseded drivers.
+| `diagnose_efficiency_M1_M2.R`, `diagnose_efficiency_Mseries_allpairs.R` | Efficiency differences within and between groups on real group comparisons |
 
 ### Real data comparison
 
