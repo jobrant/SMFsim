@@ -345,6 +345,7 @@ Rscript SMFsim/inst/scripts/estimate_efficiency_sd.R     # results/efficiency_sd
 
 ```bash
 Rscript SMFsim/inst/scripts/make_manuscript_figures.R    # results/figures/manuscript/
+Rscript SMFsim/inst/scripts/make_overview_figure.R       # fig_main_overview, from the real data
 ```
 
 | Output | Needs |
@@ -355,6 +356,9 @@ Rscript SMFsim/inst/scripts/make_manuscript_figures.R    # results/figures/manus
 | `fig_main_efficiency_gap_multiplicative`, `fig_random_efficiency_multiplicative` | steps 2 and 4 |
 | `fig_alpha_sweep_within_multiplicative`, `fig_alpha_sweep_between_multiplicative` | steps 1 and 3 |
 | `fig_real_null` | step 4 |
+| `fig_sensitivity_direction_<model>` | step 1 (default blocks, with `diagnose_spikein_calls.R`) |
+| `fig_main_overview` | the M1 replicates only |
+| `fig_supp_S<n>_*` | the supplementary figures: the ones above without titles, numbered in the order of `supplementary_figures.csv` |
 
 Figures whose results are missing are skipped. Each figure has a table of
 the same numbers (`table_*.csv`).
@@ -376,7 +380,7 @@ In `inst/scripts/`. Each file's header gives its usage.
 | `validate_null_calibration.R` | Checks the q-value handling and the null before a large run |
 | `diagnose_spikein_calls.R` | What happened to each planted region, and what the false calls look like |
 | `diagnose_alpha_semantics.R`, `diagnose_bio_variation_null.R` | What `within_alpha` and `between_alpha` do, on synthetic data |
-| `diagnose_efficiency_shape.R` | Whether real efficiency differences are multiplicative or additive |
+| `diagnose_efficiency_shape.R` | Whether real efficiency differences are multiplicative, additive or a logit shift (run per group; output kept in `results/efficiency_shape/`) |
 | `diagnose_noise_correlation.R`, `diagnose_variance.R` | Replicate noise in real data against the simulator |
 | `diagnose_replicate_pairing.R`, `diagnose_bin_resolution.R` | The batch structure among the M1 replicates and the false positives it leaves |
 | `diagnose_combatmet_batch_labels.R` | Whether ComBat-met's false positives come from the batch labels |

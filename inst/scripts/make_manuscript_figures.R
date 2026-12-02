@@ -64,6 +64,10 @@
 #                                  it (needs diagnose_spikein_calls.R),
 #                                  table_sensitivity_direction.csv
 #
+# The supplementary figures are the remaining ones without titles, numbered in
+# the order the text cites them (fig_supp_S<n>_<name>, listed in
+# supplementary_figures.csv).
+#
 # When the alpha sweep has been run (jobs/alpha_sweep, results under
 # <dirname(base_dir)>/alpha_sweep/<model>/<within|between>_<alpha>/seed_<n>/,
 # or the directory in SMFSIM_ALPHA_SWEEP), it also writes
@@ -791,6 +795,42 @@ plot_main <- function(model) {
 }
 
 
+# 9. Supplementary figures ------------------------------------------------------
+
+# The supplementary figures, in the order the text cites them: the figures
+# above without their titles, written as fig_supp_S<n>_<name>. Width and
+# height in inches.
+supplement <- list(
+    list("fig_main_benchmark_logit",                   "benchmark_logit",        7.2, 6.2),
+    list("fig_sensitivity_direction_multiplicative",   "sensitivity_direction",  7.2, 3.6),
+    list("fig_spikein_sensitivity_multiplicative",     "sensitivity_cut",        7.2, 4.3),
+    list("fig_bias_settings_multiplicative",           "bias_settings",          7.2, 3.5),
+    list("fig_main_broad_tradeoff_logit",              "broad_tradeoff_logit",   7.2, 3.5),
+    list("fig_alpha_sweep_within_multiplicative",      "alpha_within",           7.2, 4.5),
+    list("fig_alpha_sweep_between_multiplicative",     "alpha_between",          9.5, 6.3),
+    list("fig_spikein_sensitivity_within_multiplicative", "sensitivity_within",  7.2, 4.3))
+
+plot_supplement <- function() {
+    old <- list.files(out_dir, pattern = "^fig_supp_S[0-9]+_", full.names = TRUE)
+    if (length(old)) file.remove(old)
+    index <- list()
+    n <- 0L
+    for (f in supplement) {
+        p <- .get(f[[1]])
+        if (is.null(p)) next
+        n <- n + 1L
+        # Panel titles go too; the axes and the legend say what each panel is.
+        if (inherits(p, "patchwork")) p <- p & labs(title = NULL)
+        name <- sprintf("fig_supp_S%d_%s", n, f[[2]])
+        .save(p, name, f[[3]], f[[4]])
+        index[[n]] <- data.table(figure = paste0("S", n), file = name, source = f[[1]])
+    }
+    if (length(index)) {
+        fwrite(rbindlist(index), file.path(out_dir, "supplementary_figures.csv"))
+    }
+}
+
+
 # Run -----------------------------------------------------------------------
 
 tabs <- list(null = list(), sens = list(), broad = list(), alpha = list(),
@@ -834,6 +874,8 @@ if (!is.null(real_null_tab)) {
 }
 message("\n== main-text figures")
 for (model in models) plot_main(model)
+message("\n== supplementary figures")
+plot_supplement()
 message("\n== tables")
 .write(tabs$null,  "table_null_false_positives.csv")
 .write(tabs$sens,  "table_spikein_sensitivity.csv")
