@@ -58,6 +58,12 @@
 #   fig_main_efficiency_gap_<model>  random efficiencies; the real-data null
 #   fig_main_broad_tradeoff_<model>  the broad-difference trade-off
 #
+#   fig_sensitivity_direction_<model>  raw and SMFnorm sensitivity under bias,
+#                                  split by whether the planted difference
+#                                  is in the direction of the bias or against
+#                                  it (needs diagnose_spikein_calls.R),
+#                                  table_sensitivity_direction.csv
+#
 # When the alpha sweep has been run (jobs/alpha_sweep, results under
 # <dirname(base_dir)>/alpha_sweep/<model>/<within|between>_<alpha>/seed_<n>/,
 # or the directory in SMFSIM_ALPHA_SWEEP), it also writes
@@ -285,6 +291,60 @@ plot_sensitivity <- function(model, block, name, title, note = NULL,
     .save(p, name, 7.2, 4.6, write = write)
     .across(d, "sensitivity", c("model", "block", "scenario", "effect_size",
                                 "method", "measure"))
+}
+
+
+# 2b. Sensitivity by direction of the planted difference ---------------------
+
+# In every between-group bias scenario group A is labeled more efficiently,
+# so the bias raises A relative to B everywhere. A planted difference with A
+# higher (planted_sign +1) is in the direction of the bias; one with B higher
+# is against it. Raw data detect the first kind and miss the second.
+direction_labels <- c(`1` = "In the direction of the bias",
+                      `-1` = "Against the bias")
+
+plot_direction <- function(model, methods = c("raw", "SMFnorm")) {
+    st <- .read(model, "bias_parametric", "spikein_region_status_by_seed.csv")
+    if (is.null(st) || !"planted_sign" %in% names(st)) return(NULL)
+    d <- st[method %in% methods & !is.na(planted_sign),
+            .(called = mean(status == "called"),
+              significant = mean(status %in% c("called", "sig_below_cut")),
+              n_regions = .N),
+            by = .(seed, scenario, effect_size, method, planted_sign)]
+    d[, `:=`(m = .lab(method, method_labels),
+             s = .lab(scenario, gsub("\n", " ", scenario_labels)),
+             dir = .lab(planted_sign, direction_labels))]
+    mean_d <- d[, .(called = mean(called)), by = .(s, m, dir, effect_size)]
+    p <- ggplot(d, aes(effect_size, called, colour = m, shape = m,
+                       group = interaction(m, dir))) +
+        geom_point(size = 0.7, alpha = 0.35) +
+        geom_line(data = mean_d, aes(linetype = dir), linewidth = 0.6) +
+        geom_point(data = mean_d, size = 1.9) +
+        facet_grid(. ~ s) +
+        scale_x_continuous(breaks = sort(unique(d$effect_size)),
+                           labels = function(x) format(x, drop0trailing = TRUE),
+                           expand = expansion(mult = 0.08)) +
+        scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25)) +
+        scale_colour_manual(values = method_colors[levels(droplevels(d$m))]) +
+        scale_shape_manual(values = method_shapes[levels(droplevels(d$m))]) +
+        scale_linetype_manual(values = setNames(c("solid", "dashed"),
+                                                direction_labels)) +
+        labs(x = "Planted difference in methylation rate",
+             y = "Share of planted regions called",
+             title = "Raw data detect differences only in the direction of the bias",
+             subtitle = paste0(tools::toTitleCase(model), " efficiency model. ",
+                               "Lines: mean of ", uniqueN(d$seed),
+                               " seeds; small symbols: each seed.")) +
+        theme_ms() +
+        theme(panel.spacing = unit(12, "pt"), legend.box = "vertical",
+              legend.key.width = unit(22, "pt"), legend.margin = margin(0, 0, 0, 0))
+    .save(p, paste0("fig_sensitivity_direction_", model), 7.2, 3.9)
+    out <- melt(d[, .(model = model, seed, scenario, effect_size, method,
+                      planted_sign, called, significant)],
+                measure.vars = c("called", "significant"),
+                variable.name = "measure", value.name = "sensitivity")
+    .across(out, "sensitivity", c("model", "scenario", "effect_size", "method",
+                                  "planted_sign", "measure"))
 }
 
 
@@ -734,7 +794,7 @@ plot_main <- function(model) {
 # Run -----------------------------------------------------------------------
 
 tabs <- list(null = list(), sens = list(), broad = list(), alpha = list(),
-             bias = list())
+             bias = list(), direction = list())
 random_tab <- list()
 for (model in models) {
     message("\n== ", model)
@@ -749,6 +809,7 @@ for (model in models) {
         model, "control_within", paste0("fig_spikein_sensitivity_within_", model),
         "Detecting planted differences when efficiency differs within groups",
         note = .within_note(model))
+    tabs$direction[[model]] <- plot_direction(model)
     tabs$broad[[model]] <- plot_broad(model)
     tabs$bias[[model]] <- plot_bias_settings(model)
     random_tab[[model]] <- plot_random(model)
@@ -776,6 +837,7 @@ for (model in models) plot_main(model)
 message("\n== tables")
 .write(tabs$null,  "table_null_false_positives.csv")
 .write(tabs$sens,  "table_spikein_sensitivity.csv")
+.write(tabs$direction, "table_sensitivity_direction.csv")
 .write(tabs$broad, "table_broad_tradeoff.csv")
 .write(tabs$alpha, "table_alpha_sweep.csv")
 .write(tabs$bias,  "table_bias_settings.csv")
