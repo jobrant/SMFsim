@@ -1,12 +1,6 @@
-#!/usr/bin/env Rscript
-
 # 01_simulate_efficiency.R
-# Core simulation functions for enzyme efficiency distortion and DMR spike-ins
-#
-# Efficiency scenarios model WITHIN-GROUP replicate-to-replicate variation,
-# reflecting real experimental conditions where replicates are processed on
-# different days with varying enzyme efficiencies. Both groups span similar
-# efficiency ranges with no systematic between-group bias.
+# Simulation of labeling efficiency, pseudo-group construction, spike-in
+# differences and the efficiency scenarios.
 
 # Enzyme efficiency simulation --------------------------------------------
 
@@ -82,23 +76,19 @@
 #'
 #' \describe{
 #'   \item{"multiplicative"}{\code{rate * efficiency}: every site loses the
-#'     same fraction. The original SMFsim model, and exactly the shape a
-#'     per-rate-bin correction undoes.}
+#'     same fraction, which is exactly the shape a per-rate-bin correction
+#'     undoes.}
 #'   \item{"logit"}{\code{plogis(qlogis(rate) + delta)}, with \code{delta}
 #'     from [.efficiency_shift()] so the genome-wide mean loss matches
 #'     \code{efficiency}. Compresses the loss near rates of 0 and 1.}
 #' }
 #'
-#' Evidence (diagnose_efficiency_shape.R, M-series chr1, 2026-10-28): across
-#' rate deciles 4-10, a constant ratio (multiplicative) fits 6 of 7 replicate
-#' pairs with a real efficiency difference better than a constant logit shift.
-#' The exception is the most extreme pair, M1 N3 vs N2 (logit difference
-#' 0.68-0.70 across those deciles while the ratio drifts 1.4 -> 1.8 -> 1.4);
-#' N3 also mixes sequencing runs differently from the other M1 libraries. For
-#' moderate efficiency differences the two shapes are close at the low rates
-#' where most GpC sites lie. "multiplicative" is the default; "logit" is an
-#' alternative shape for robustness checks. In both, the matched-mean logit
-#' shift agrees with the observed one (e.g. 0.72 vs 0.69, 0.41 vs 0.41).
+#' "multiplicative" is the default: among M-series replicate pairs with a real
+#' efficiency difference, a constant ratio across rate levels fits most pairs
+#' better than a constant logit shift (`inst/scripts/diagnose_efficiency_shape.R`).
+#' For moderate efficiency differences the two shapes are close at the low
+#' rates where most GpC sites lie. "logit" is an alternative shape for
+#' robustness checks.
 #'
 #' @param rate True-rate vector.
 #' @param efficiency Scalar in (0, 1].
@@ -133,8 +123,8 @@
 #' Replicate-noise settings from a config list
 #'
 #' Collects the structured-noise settings used by [.draw_parametric_rep()].
-#' Returns `NULL` when both components are off, which makes the draw take its
-#' original site-independent path exactly.
+#' Returns `NULL` when both components are off, in which case sites are drawn
+#' independently.
 #'
 #' @param config Configuration list from [parse_args()].
 #' @return `NULL` or a list with `fragment_bp`, `fragment_rho`,
@@ -172,7 +162,7 @@
 #'     instead cannot reach the observed correlation when overdispersion is
 #'     low: the correlation comes from shared reads, not shared rates.)}
 #'   \item{Region-level biological variation (`bio_region_sd`,
-#'     `bio_region_bp`)}{Each replicate gets its own shift of the TRUE rate,
+#'     `bio_region_bp`)}{Each replicate gets its own shift of the true rate,
 #'     normal on the logit scale with SD `bio_region_sd`, shared by all sites
 #'     in a `bio_region_bp` block, applied before efficiency. This is the
 #'     between-individual variation of tissue or patient samples. The M1 cell
@@ -186,11 +176,10 @@
 #' @param efficiency Scalar enzyme efficiency in (0, 1].
 #' @param seed_i Integer seed for this replicate.
 #' @param dispersion_s Optional Beta precision (`NULL`/`Inf` = binomial).
-#' @param noise `NULL` (site-independent noise, the original behaviour) or a
-#'   list from [.noise_from_config()].
+#' @param noise `NULL` (site-independent noise) or a list from
+#'   [.noise_from_config()].
 #' @param efficiency_model How efficiency acts on the true rate:
-#'   "multiplicative" (default here, the original behaviour) or "logit"; see
-#'   [.apply_efficiency()].
+#'   "multiplicative" (default) or "logit"; see [.apply_efficiency()].
 #' @return data.table copy of `template` with regenerated `mc` and `rate`.
 #' @keywords internal
 .draw_parametric_rep <- function(template, p, efficiency, seed_i,
@@ -219,7 +208,7 @@
     rho <- noise$fragment_rho
 
     if (rho > 0) {
-      # Per-site latent rate: independent Beta overdispersion, as before.
+      # Per-site latent rate: independent Beta overdispersion.
       lat <- mu
       if (!is.null(dispersion_s) && is.finite(dispersion_s)) {
         mid <- mu > 0 & mu < 1
@@ -253,9 +242,9 @@
 #' efficiency. Two noise models are supported:
 #' \describe{
 #'   \item{Binomial (default)}{`new_mc ~ Binomial(original_mc, efficiency)`.
-#'     This is the minimum-variance model and reproduces the original behavior
-#'     exactly. Note `Binomial(mc, eff)` has the same marginal as
-#'     `Binomial(cov, rate * eff)`, the form the beta-binomial path generalizes.}
+#'     This is the minimum-variance model. `Binomial(mc, eff)` has the same
+#'     marginal as `Binomial(cov, rate * eff)`, the form the beta-binomial path
+#'     generalizes.}
 #'   \item{Beta-binomial (`dispersion_s` finite)}{Draws a latent per-site rate
 #'     `p ~ Beta(mu * s, (1 - mu) * s)` with `mu = rate * efficiency` and
 #'     `s = dispersion_s`, then `new_mc ~ Binomial(cov, p)`. This injects
@@ -270,7 +259,7 @@
 #'   Values < 1 reduce observed methylation proportional to accessibility.
 #' @param seed Optional integer seed for reproducibility.
 #' @param dispersion_s Optional Beta precision (`alpha + beta`) for beta-binomial
-#'   overdispersion. `NULL` or `Inf` (default) uses the original pure-binomial
+#'   overdispersion. `NULL` or `Inf` (default) uses the pure-binomial
 #'   model. Calibrate with `inst/scripts/calibrate_replicate_noise.R` on
 #'   replicates that are separate labeling reactions (128 for the M-series
 #'   M1 replicates).
@@ -317,16 +306,13 @@ simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL
 #' group) and then re-centred on the authored mean. A length-2 input is
 #' always treated as a range unless `n_reps == 2`.
 #'
-#' The re-centring is not cosmetic. `rep_len()` duplicates the FIRST elements
-#' of the vector, which shifts the group mean by an amount that depends on
-#' which values happen to be listed first. In the within-group scenarios --
-#' whose defining property is that the two groups have MATCHED means and
-#' therefore contain no between-group artifact -- that silently injected a
-#' between-group efficiency difference. On the 4-replicate M-series, `severe`
-#' acquired a 0.075 difference with the sign REVERSED relative to the authored
-#' design, which is the artifact the "true null" calibration was then measuring.
-#' Re-centring makes the realized mean equal the authored mean for any
-#' `n_reps`, so a matched-mean scenario stays matched.
+#' Re-centring is needed because `rep_len()` repeats the first elements of the
+#' vector, which shifts the group mean by an amount that depends on the order
+#' of the values. In the within-group scenarios, where the two groups have
+#' matched means and so contain no between-group artifact, that shift would
+#' introduce a between-group efficiency difference. Re-centring makes the
+#' realized mean equal the authored mean for any `n_reps`, so a matched-mean
+#' scenario stays matched.
 #'
 #' @param eff Numeric vector: length n_reps (explicit), length 2 (range), or any
 #'   other length (recycled to n_reps and re-centred).
@@ -382,15 +368,15 @@ simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL
 #'
 #' Three modes are supported:
 #' \describe{
-#'   \item{mode = "clone"}{(Default) All replicates are used for BOTH groups.
+#'   \item{mode = "clone"}{(Default) All replicates are used for both groups.
 #'     Each replicate is copied and distorted independently for group A and B,
-#'     yielding a balanced N vs N design. NOTE: because both groups derive from
+#'     yielding a balanced N vs N design. Because both groups derive from
 #'     the same realized replicates, the shared biological signal cancels in the
 #'     between-group contrast, making the null artificially tight. Prefer
 #'     "parametric" for a correctly-calibrated null.}
 #'   \item{mode = "split"}{Replicates are split in half: first half goes to
 #'     group A, second half to group B. Requires ≥4 replicates for balanced design.}
-#'   \item{mode = "parametric"}{Each replicate is drawn INDEPENDENTLY (per group)
+#'   \item{mode = "parametric"}{Each replicate is drawn independently (per group)
 #'     from a per-site pooled true rate `p = sum(mc)/sum(cov)`, reusing the real
 #'     per-site coverage. The two groups share no realized noise, so between-group
 #'     variance is generated rather than cancelled, and a single `dispersion_s`
@@ -407,7 +393,7 @@ simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL
 #'     source replicates to one rate so all replicate variation can be
 #'     regenerated and calibrated rather than inherited.
 #'   \item Per-replicate draw (`.draw_parametric_rep()`, via
-#'     `.betabinom_counts()`), reusing that replicate's REAL per-site coverage
+#'     `.betabinom_counts()`), reusing that replicate's real per-site coverage
 #'     `cov_ij`: efficiency sets the target mean `mu_ij = p_i * e_j`; a latent
 #'     rate is drawn `lambda_ij ~ Beta(mu_ij * s, (1 - mu_ij) * s)` (precision
 #'     `s = dispersion_s`, giving `Var = mu(1-mu)/(s+1)`; `s = Inf` reduces to
@@ -416,7 +402,7 @@ simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL
 #'     `seed + i`, group B: `seed + 1000 + i`). Under the null both groups are
 #'     drawn from the same `p_i`, so the between-group difference comes only from
 #'     independent sampling and efficiency, with no shared realized noise to
-#'     cancel (the failure of clone mode).
+#'     cancel (unlike clone mode).
 #' }
 #' Coverage is preserved, not redrawn: each pseudo-replicate inherits its source
 #' replicate's per-site coverage (total depth unchanged) and only the methylated
@@ -432,18 +418,19 @@ simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL
 #' @param seed Base seed for reproducibility.
 #' @param dispersion_s Optional Beta precision for beta-binomial overdispersion,
 #'   passed to [simulate_efficiency()]. `NULL`/`Inf` (default) = pure binomial.
-#'   In "parametric" mode this is the primary noise knob (e.g. ~26 for M-series).
+#'   In "parametric" mode this is the primary noise setting (128 when
+#'   calibrated on the M-series M1 replicates).
 #' @param noise Structured replicate noise for "parametric" mode: `NULL`
-#'   (site-independent, the original behaviour) or a list from
-#'   [.noise_from_config()]. Ignored in "clone" and "split" modes.
-#' @param broad Optional list `(domains, effect)`: raise group B's TRUE rate
+#'   (site-independent) or a list from [.noise_from_config()]. Ignored in
+#'   "clone" and "split" modes.
+#' @param broad Optional list `(domains, effect)`: raise group B's true rate
 #'   by `effect` inside `domains` (from [.select_broad_domains()]), a genuine
 #'   broad difference. "parametric" mode only.
 #' @param efficiency_model "multiplicative" or "logit" (see
 #'   [.apply_efficiency()]); "parametric" mode only. Clone mode thins counts
 #'   binomially, which is inherently multiplicative.
 #' @param matched_means Logical. Declare that this scenario is designed to have
-#'   EQUAL group mean efficiencies, i.e. it contains no between-group artifact
+#'   equal group mean efficiencies, i.e. it contains no between-group artifact
 #'   and every call against it is a false positive. When `TRUE`, a realized
 #'   between-group mean difference above 1e-8 is an error rather than a
 #'   warning: a matched-mean scenario that has drifted is no longer a true
@@ -565,7 +552,7 @@ create_pseudo_groups <- function(replicates,
     )
 
   } else {
-    # Parametric mode: draw each replicate INDEPENDENTLY (per group) from a
+    # Parametric mode: draw each replicate independently (per group) from a
     # per-site pooled true rate. The two groups share no realized noise, so the
     # between-group contrast is generated rather than cancelled (unlike clone),
     # and one dispersion_s calibrates both within- and between-group variance.
@@ -589,15 +576,11 @@ create_pseudo_groups <- function(replicates,
     message(sprintf("Between-group mean efficiency difference: %.4f",
                     realized_diff))
 
-    # A scenario that DECLARES matched_means = TRUE must realize matched means.
-    # The declaration comes from the scenario definition, not from inspecting
-    # the numbers: inferring intent from the values would disable the check in
-    # exactly the case that needs it -- someone editing one group's vector and
-    # breaking the match. Two ways it can break: an explicit vector recycled to
-    # a different replicate count, or an edit to one group only. Either silently
-    # turns a "true null" into a scenario containing a real between-group
-    # artifact, and every method's false positives then partly measure that
-    # artifact rather than the method.
+    # A scenario that declares matched_means = TRUE must realize matched means;
+    # otherwise its false positives partly measure a between-group artifact
+    # rather than the method. The declaration comes from the scenario
+    # definition, not from the values, so that the check still applies when
+    # one group's vector has been edited.
     if (isTRUE(matched_means) && realized_diff > 1e-8) {
         stop(sprintf(
             paste0("create_pseudo_groups: this scenario declares ",
@@ -617,7 +600,7 @@ create_pseudo_groups <- function(replicates,
             n_reps), call. = FALSE)
     }
 
-    # Both groups drawn independently from the SAME pooled true rate (null
+    # Both groups drawn independently from the same pooled true rate (null
     # biology); independent seeds mean no shared noise to cancel.
     pseudo_A <- mapply(function(dt, eff, i) {
       .draw_parametric_rep(dt, pooled_p, eff, seed + i, dispersion_s, noise,
@@ -652,7 +635,7 @@ create_pseudo_groups <- function(replicates,
 
 # Spike-in region selection -----------------------------------------------
 
-#' Select random genomic regions for spike-in DMRs (legacy)
+#' Select random genomic regions for spike-in DMRs
 #'
 #' Samples contiguous regions from the data to serve as ground-truth DMRs.
 #' For sparse data, prefer select_dense_spikein_regions() instead.
@@ -831,7 +814,7 @@ select_dense_spikein_regions <- function(dt,
   selected <- selected[]
   
   # %g, not %d: with an even number of regions the median can be x.5, which
-  # %d rejects (it crashed whenever the median site count was not whole).
+  # %d rejects.
   message(sprintf("Selected %d dense regions (median %g sites, median spacing %.0f bp)",
                   nrow(selected), median(selected$n_sites),
                   median(selected$median_spacing)))
@@ -843,9 +826,7 @@ select_dense_spikein_regions <- function(dt,
 #' Select spike-in regions across a range of site densities
 #'
 #' [select_dense_spikein_regions()] takes the densest regions in the genome,
-#' which is where a DMR is easiest to call: with 300 regions genome-wide they
-#' held a median of 156 sites each, against the 10 metilene needs, and every
-#' method detected nearly all of them. This selector samples regions from
+#' which is where a DMR is easiest to call. This selector samples regions from
 #' several density strata instead, so sensitivity is measured over the range
 #' of regions a real analysis meets.
 #'
@@ -941,7 +922,7 @@ select_stratified_spikein_regions <- function(dt,
 #'   or select_dense_spikein_regions).
 #' @param effect_size Numeric scalar: amount to shift rates.
 #' @param direction Character: "auto" (default, rate-aware), "increase",
-#'   "decrease", or "both" (random per region, legacy behavior).
+#'   "decrease", or "both" (random per region).
 #' @param low_rate_threshold Numeric: regions with mean rate below this get
 #'   "increase" direction. Default 0.4.
 #' @param high_rate_threshold Numeric: regions with mean rate above this get
@@ -1006,7 +987,7 @@ inject_spikein_dmrs <- function(dt,
     } else if (direction == "decrease") {
       -1L
     } else {
-      # "both" — legacy random behavior
+      # "both": random direction per region
       sample(c(1L, -1L), 1L)
     }
     
@@ -1134,7 +1115,7 @@ spikein_direction <- function(ref_dt, p, regions,
 #' Inject spike-in DMRs into the true rate (parametric mode)
 #'
 #' Unlike `inject_spikein_dmrs()`, which resamples realized counts, this shifts
-#' the per-site TRUE rate `p` within spike-in regions, returning a modified rate
+#' the per-site true rate `p` within spike-in regions, returning a modified rate
 #' vector for group B. Replicates are then drawn from this rate by
 #' [.draw_parametric_rep()], so the spike-in is a genuine biological difference
 #' that precedes efficiency and sampling. Direction is rate-aware ("auto"),
@@ -1150,7 +1131,7 @@ spikein_direction <- function(ref_dt, p, regions,
 #' @param seed Optional seed (only affects direction = "both").
 #' @param target_group Character vector, one of "A"/"B" per row of `regions`:
 #'   which group's true rate carries that region's effect. `NULL` (default)
-#'   puts every effect in group B, the original behaviour.
+#'   puts every effect in group B.
 #' @return List with `p_A` and `p_B` (the two groups' true-rate vectors), `p`
 #'   (same as `p_B`, kept for older callers) and `truth` (per-site injected
 #'   effects, including the group carrying each).
@@ -1241,18 +1222,18 @@ inject_spikein_parametric <- function(ref_dt, p, regions,
 #'
 #' @section Within-group (specificity controls):
 #' `mild`, `moderate`, `severe`: explicit per-replicate efficiencies with matched
-#' group MEANS, so only the within-group spread varies and there is no systematic
+#' group means, so only the within-group spread varies and there is no systematic
 #' between-group bias. A well-behaved method should call few/no DMRs; these test
 #' specificity, not correction.
 #'
 #' @section Between-group bias (the artifact to correct):
-#' `aligned_*` are given as `[min, max]` efficiency RANGES per group (sampled
+#' `aligned_*` are given as `[min, max]` efficiency ranges per group (sampled
 #' per replicate, so they adapt to any replicate count); `imbalanced_*` are
 #' explicit per-replicate vectors, so their batch structure is fixed. These are
 #' what make un-normalized (raw) analysis produce false positives (null) and
 #' biased effects (spike-in).
 #' \describe{
-#'   \item{aligned (clean, group-level batch effect)}{NON-overlapping ranges:
+#'   \item{aligned (clean, group-level batch effect)}{Non-overlapping ranges:
 #'     every group-A replicate is more efficient than every group-B replicate
 #'     (`aligned_moderate`: A 0.83-0.93 vs B 0.68-0.78, mean gap ~0.15;
 #'     `aligned_strong`: A 0.85-0.95 vs B 0.55-0.65, mean gap ~0.30). Models the
@@ -1262,14 +1243,11 @@ inject_spikein_parametric <- function(ref_dt, p, regions,
 #'     Tests the idealized case for label-based correction (the batch maps onto
 #'     the label) and, at the same time, the maximally confounded case for
 #'     separating artifact from biology.}
-#'   \item{imbalanced (per-sample variation)}{Shifted but INTERLEAVED values:
+#'   \item{imbalanced (per-sample variation)}{Shifted but interleaved values:
 #'     group B skews lower on average, but one B replicate is more efficient
 #'     than one A replicate, so the median batch split is A = 3 high / 1 low and
 #'     B = 1 high / 3 low (`imbalanced_moderate`: mean gap 0.13;
-#'     `imbalanced_strong`: mean gap 0.22). These were once sampled from ranges
-#'     that overlapped so little that the split was usually perfectly
-#'     confounded, which made ComBatMet inapplicable in the very scenarios meant
-#'     to test it. Models
+#'     `imbalanced_strong`: mean gap 0.22). Models
 #'     efficiency as a per-sample nuisance (enzyme aliquot, incubation time, DNA
 #'     quality) that only trends with condition, e.g. B is a tissue yielding more
 #'     degraded DNA, or its samples were collected later as reagents aged, with
@@ -1279,7 +1257,7 @@ inject_spikein_parametric <- function(ref_dt, p, regions,
 #' }
 #'
 #' @section Note:
-#' Both bias families still carry a between-group MEAN efficiency shift, and
+#' Both bias families still carry a between-group mean efficiency shift, and
 #' because DMR calling compares group means, both produce a similar confound — so
 #' empirically they behave similarly, with performance driven mainly by artifact
 #' magnitude (moderate vs strong) and effect size. Purely per-sample variation
@@ -1288,17 +1266,17 @@ inject_spikein_parametric <- function(ref_dt, p, regions,
 #' correction tests.
 #'
 #' @return Named list of scenarios, each with `label`, `efficiency_A`,
-#'   `efficiency_B` (length-3 explicit vectors for within-group scenarios;
-#'   length-2 `[min, max]` ranges for between-group bias scenarios).
+#'   `efficiency_B` (explicit per-replicate vectors, or length-2 `[min, max]`
+#'   ranges for the aligned scenarios) and, where they apply, `matched_means`,
+#'   `broad` and `random`.
 get_efficiency_scenarios <- function() {
   list(
-    # Within-group scenarios: the group means are EXACTLY equal, so there is no
-    # between-group efficiency artifact for any method to legitimately detect.
-    # That equality is the whole point of these scenarios -- it is what makes
-    # every call a false positive -- so do not edit one group's values without
-    # rebalancing the other. Each vector is length 4 to match the M-series
-    # (M1 has 4 replicates); on a 3-replicate dataset .resolve_efficiencies()
-    # recycles and re-centres, preserving the mean.
+    # Within-group scenarios: the group means are exactly equal, so there is no
+    # between-group efficiency artifact and every call is a false positive. Do
+    # not edit one group's values without rebalancing the other. Each vector
+    # is length 4 to match the M-series (M1 has 4 replicates); for another
+    # replicate count .resolve_efficiencies() recycles and re-centres,
+    # preserving the mean.
     mild = list(
       label = "Mild within-group variation (sd ~ 0.03)",
       # Group A: mean 0.9000, sd 0.036, range 0.87-0.95
@@ -1337,20 +1315,14 @@ get_efficiency_scenarios <- function() {
     ),
 
     # --- Between-group bias: imbalanced (batch crosses the group boundary) ----
-    # These exist to stress label-based correction (ComBatMet), which needs the
-    # efficiency batch to CROSS the group boundary. They used to be [min, max]
-    # ranges sampled with runif(), but the ranges overlapped so little that with
-    # 4 draws per group all of A usually landed above all of B: the median batch
-    # split then reproduced the group labels, and ComBatMet was (correctly)
-    # refused as inapplicable. P(perfect confounding) was 0.99 for strong and
-    # 0.65 for moderate, and seed 42 hit it in both, so ComBatMet never ran here.
-    #
-    # Explicit vectors fix the batch structure by construction: the median
-    # split puts 3 of A and 1 of B in the high batch (A = HHHL, B = HLLL), i.e.
-    # 75% confounded, the same structure as `severe`. Values stay inside the
-    # original ranges and hit the stated Δmean exactly. Strong's crossing is
-    # only 0.01 wide because its original ranges overlapped by only 0.01 --
-    # as close to confounded as possible without being confounded.
+    # Label-based correction (ComBatMet) needs the efficiency batch to cross
+    # the group boundary. Explicit vectors fix that structure by construction:
+    # the median split puts 3 of A and 1 of B in the high batch (A = HHHL,
+    # B = HLLL), i.e. 75% confounded, the same structure as `severe`. Ranges
+    # sampled per replicate would usually separate the groups completely,
+    # which makes the batch identical to the group and ComBatMet inapplicable.
+    # In imbalanced_strong the crossing is only 0.01 wide, as close to
+    # confounded as possible without being confounded.
     imbalanced_moderate = list(
       label = "Imbalanced per-sample bias (Δmean = 0.13, batch crosses groups)",
       # Group A: mean 0.855, range 0.76-0.93
@@ -1367,14 +1339,13 @@ get_efficiency_scenarios <- function() {
     ),
 
     # --- Broad, genuine group differences -----------------------------------
-    # Group B's TRUE rate is raised by `effect` over 1 Mb domains covering
+    # Group B's true rate is raised by `effect` over 1 Mb domains covering
     # `fraction` of the genome; local spike-ins sit outside them. These measure
     # what the between-group step costs: its per-bin offset absorbs roughly
-    # fraction x effect of a genome-wide-ish difference and pushes the opposite
-    # shift onto everything else (chr1 prototype, 2026-10-28: at 30% of the
-    # genome, domain retention 0.91 -> 0.44 and 301 opposite-direction false
-    # positives). Efficiencies are the `mild` vectors, so the broad_* scenarios
-    # carry no between-group artifact; broad_30_aligned adds one.
+    # fraction x effect of a broad difference and pushes the opposite shift
+    # onto everything else. Efficiencies are the `mild` vectors, so the
+    # broad_* scenarios carry no between-group artifact; broad_30_aligned
+    # adds one.
     broad_10 = list(
       label = "Broad difference, 10% of genome (+0.15), matched efficiency",
       efficiency_A = c(0.95, 0.88, 0.87, 0.90),
@@ -1404,7 +1375,7 @@ get_efficiency_scenarios <- function() {
     ),
 
     # --- Random per-sample efficiency: the ordinary experiment -------------
-    # Every sample's efficiency is drawn from ONE distribution, whichever
+    # Every sample's efficiency is drawn from one distribution, whichever
     # group it is in: no built-in bias and no forced matching. With a few
     # samples per group the group means still differ by chance, and that
     # chance gap acts as a between-group bias. The draw depends on the seed
@@ -1422,8 +1393,8 @@ get_efficiency_scenarios <- function() {
       efficiency_B = rep(0.80, 4),
       random = list(mean = 0.80, sd = 0.10, lower = 0.40, upper = 0.98)
     ),
-    # The spread seen between replicates of the M-series (CV 0.19,
-    # estimate_efficiency_sd.R).
+    # A coefficient of variation of 0.20, close to the spread estimated
+    # between M-series replicates (inst/scripts/estimate_efficiency_sd.R).
     random_sd15 = list(
       label = "Random per-sample efficiency (mean 0.75, sd 0.15)",
       efficiency_A = rep(0.75, 4),
@@ -1485,11 +1456,10 @@ get_effect_sizes <- function() {
 #'
 #' Splits each chromosome into `domain_bp` windows and samples domains from
 #' the windows that contain sites and do not overlap any region in `exclude`
-#' (e.g. spike-in regions). The number sampled is `fraction` of ALL windows
+#' (e.g. spike-in regions). The number sampled is `fraction` of all windows
 #' with sites, so the domains cover the same share of the genome whether or
-#' not regions are excluded. (It used to be `fraction` of the windows left
-#' after exclusion: with 300 spike-in regions on one chromosome, "30%" was
-#' 11%.) If too few windows are free, all of them are used, with a warning.
+#' not regions are excluded. If too few windows are free, all of them are
+#' used, with a warning.
 #'
 #' @param ref_dt data.table of sites (`chr`, `pos`).
 #' @param fraction Fraction of the windows with sites to make domains.

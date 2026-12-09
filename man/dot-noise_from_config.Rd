@@ -15,7 +15,7 @@
 }
 \description{
 Collects the structured-noise settings used by \code{\link[=.draw_parametric_rep]{.draw_parametric_rep()}}.
-Returns \code{NULL} when both components are off, which makes the draw take its
-original site-independent path exactly.
+Returns \code{NULL} when both components are off, in which case sites are drawn
+independently.
 }
 \keyword{internal}

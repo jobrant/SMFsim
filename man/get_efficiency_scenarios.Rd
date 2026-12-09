@@ -8,8 +8,9 @@ get_efficiency_scenarios()
 }
 \value{
 Named list of scenarios, each with \code{label}, \code{efficiency_A},
-\code{efficiency_B} (length-3 explicit vectors for within-group scenarios;
-length-2 \verb{[min, max]} ranges for between-group bias scenarios).
+\code{efficiency_B} (explicit per-replicate vectors, or length-2 \verb{[min, max]}
+ranges for the aligned scenarios) and, where they apply, \code{matched_means},
+\code{broad} and \code{random}.
 }
 \description{
 Each scenario assigns a per-replicate M.CviPI conversion efficiency in (0, 1]
@@ -28,20 +29,20 @@ on the logit scale with the same average loss).
 \section{Within-group (specificity controls)}{
 
 \code{mild}, \code{moderate}, \code{severe}: explicit per-replicate efficiencies with matched
-group MEANS, so only the within-group spread varies and there is no systematic
+group means, so only the within-group spread varies and there is no systematic
 between-group bias. A well-behaved method should call few/no DMRs; these test
 specificity, not correction.
 }
 
 \section{Between-group bias (the artifact to correct)}{
 
-\verb{aligned_*} are given as \verb{[min, max]} efficiency RANGES per group (sampled
+\verb{aligned_*} are given as \verb{[min, max]} efficiency ranges per group (sampled
 per replicate, so they adapt to any replicate count); \verb{imbalanced_*} are
 explicit per-replicate vectors, so their batch structure is fixed. These are
 what make un-normalized (raw) analysis produce false positives (null) and
 biased effects (spike-in).
 \describe{
-\item{aligned (clean, group-level batch effect)}{NON-overlapping ranges:
+\item{aligned (clean, group-level batch effect)}{Non-overlapping ranges:
 every group-A replicate is more efficient than every group-B replicate
 (\code{aligned_moderate}: A 0.83-0.93 vs B 0.68-0.78, mean gap ~0.15;
 \code{aligned_strong}: A 0.85-0.95 vs B 0.55-0.65, mean gap ~0.30). Models the
@@ -51,14 +52,11 @@ condition B on another day with an aged aliquot or lower SAM cofactor.
 Tests the idealized case for label-based correction (the batch maps onto
 the label) and, at the same time, the maximally confounded case for
 separating artifact from biology.}
-\item{imbalanced (per-sample variation)}{Shifted but INTERLEAVED values:
+\item{imbalanced (per-sample variation)}{Shifted but interleaved values:
 group B skews lower on average, but one B replicate is more efficient
 than one A replicate, so the median batch split is A = 3 high / 1 low and
 B = 1 high / 3 low (\code{imbalanced_moderate}: mean gap 0.13;
-\code{imbalanced_strong}: mean gap 0.22). These were once sampled from ranges
-that overlapped so little that the split was usually perfectly
-confounded, which made ComBatMet inapplicable in the very scenarios meant
-to test it. Models
+\code{imbalanced_strong}: mean gap 0.22). Models
 efficiency as a per-sample nuisance (enzyme aliquot, incubation time, DNA
 quality) that only trends with condition, e.g. B is a tissue yielding more
 degraded DNA, or its samples were collected later as reagents aged, with
@@ -70,7 +68,7 @@ a per-sample normalization should handle where a label-based one cannot.}
 
 \section{Note}{
 
-Both bias families still carry a between-group MEAN efficiency shift, and
+Both bias families still carry a between-group mean efficiency shift, and
 because DMR calling compares group means, both produce a similar confound — so
 empirically they behave similarly, with performance driven mainly by artifact
 magnitude (moderate vs strong) and effect size. Purely per-sample variation

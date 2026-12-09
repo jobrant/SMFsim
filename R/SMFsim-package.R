@@ -1,7 +1,6 @@
-# ggplot2 is imported whole. The plotting code uses dozens of ggplot2 functions,
-# and the explicit importFrom() list it replaced went stale (no geom_col), so
-# figure generation failed in every batch run while still working in any
-# interactive session that had attached ggplot2 itself.
+# ggplot2 is imported whole: the plotting code uses dozens of its functions,
+# and an importFrom() list that misses one fails only in batch runs, where
+# ggplot2 is not attached.
 #' @import data.table
 #' @import ggplot2
 #' @importFrom SMFnorm normalize_methylation_data find_shared_sites load_data

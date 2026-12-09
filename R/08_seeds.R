@@ -1,10 +1,10 @@
 # 08_seeds.R
 # Repeat the simulation over several seeds and summarise across them.
 #
-# Every result used to come from one seed (42), so a reported count was a
-# single realization with no measure of its run-to-run variation. A seed
-# changes the replicate noise, the efficiencies of range-based scenarios, the
-# spike-in regions and which group carries each effect.
+# A result from one seed is a single realization with no measure of its
+# run-to-run variation. A seed changes the replicate noise, the efficiencies
+# of range-based and random scenarios, the spike-in regions and which group
+# carries each effect.
 
 
 #' Summarise result columns across seeds

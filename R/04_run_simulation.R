@@ -1,23 +1,7 @@
-#!/usr/bin/env Rscript
-
 # 04_run_simulation.R
-# Main orchestration script for the full simulation benchmark
-#
-# Usage:
-#   Rscript 04_run_simulation.R \
-#     --data_dir path/to/allc_files \
-#     --sample_sheet path/to/sample_sheet.csv \
-#     --output_dir results/simulation \
-#     --metilene_path metilene \
-#     --scenarios mild,moderate,severe \
-#     --seed 42
-#
-# Updated run_spikein_simulation for 04_run_simulation.R
-#
-# Key changes:
-# 1. Uses per-replicate efficiency vectors from get_efficiency_scenarios()
-# 2. rate_between_groups = TRUE by default (see parse_args())
-# 3. Dense region selection for spike-in placement
+# Configuration, data preparation and the null and spike-in simulation layers.
+# Options are `--key value` pairs, e.g. `--scenarios mild,moderate,severe
+# --seed 42`; parse_args() lists them with their defaults.
 
 
 # Configuration -----------------------------------------------------------
@@ -30,7 +14,7 @@
 #' @export
 parse_args <- function(args = commandArgs(trailingOnly = TRUE)) {
 
-  # Defaults — adjust these to your local setup
+  # Defaults
   config <- list(
     # Input location. SMFSIM_DATA_DIR and SMFSIM_SAMPLE_SHEET set these for a
     # whole run without editing any script; --data_dir / --sample_sheet
@@ -51,13 +35,12 @@ parse_args <- function(args = commandArgs(trailingOnly = TRUE)) {
     # Where spike-in regions are placed. "stratified" samples regions evenly
     # from spikein_density_strata strata of site density (default 3: low,
     # medium, high), and sensitivity is also reported per stratum. "densest"
-    # is the original design: the densest regions genome-wide, where every
-    # method detected nearly everything.
+    # takes the densest regions genome-wide, where a difference is easiest to
+    # detect.
     spikein_density = "stratified",
     spikein_density_strata = 3L,
     # Source group: its samples must be separate labeling reactions of one
-    # condition. M1 has four. (The earlier default, PrEC from the public
-    # NOMe-seq data, is one library sequenced three times, not replicates.)
+    # condition, not one library sequenced several times. M1 has four.
     wt_group_id       = "M1",
     seed              = 42,
     # "ComBatMet" = ComBatMet_balanced. Add "ComBatMet_median" to also run the
@@ -66,84 +49,73 @@ parse_args <- function(args = commandArgs(trailingOnly = TRUE)) {
     metilene_max_dist = 300,
     metilene_min_cpg  = 10,
     # --- DMR significance -------------------------------------------------
-    # Significance and effect size are assessed SEPARATELY:
+    # Significance and effect size are assessed separately:
     #   metilene runs with -d 0, so every tested segment is emitted;
-    #   Benjamini-Hochberg is then computed in R across ALL of them;
+    #   Benjamini-Hochberg is then computed in R across all of them;
     #   |mean_diff| is applied afterwards as its own criterion.
-    # Verified 2026-07-30 that metilene's -d filters OUTPUT ONLY (the -d 0.1
-    # segments are a strict subset of the -d 0 segments), so -d 0 yields the
-    # same tests unfiltered. On one comparison this took the BH denominator
-    # from 568 emitted segments to 32162 tested ones - the ~57x under-correction
-    # that made the old min_diff>0 + q_source="BH" combination anti-conservative.
+    # metilene's -d filters its output only (the -d 0.1 segments are a subset
+    # of the -d 0 segments), so -d 0 yields the same tests unfiltered. See
+    # call_dmrs_metilene().
     metilene_min_diff = 0,      # metilene -d: 0 = emit every tested segment
-    metilene_min_effect = 0.1,  # R-side |mean_diff| cut, applied AFTER q filtering
+    metilene_min_effect = 0.1,  # R-side |mean_diff| cut, applied after q filtering
     metilene_qval     = 0.05,   # q-value cutoff for DMR significance
     metilene_q_source = "BH",   # "BH" (R-side, full denominator) or "metilene" (col-4 q)
-    # VERIFIED 2026-07-30 via inst/scripts/diagnose_metilene_qvalues.R: metilene
-    # corrects the 2D-KS p-value (column 8), NOT the MWU p-value the manual
-    # claims. Backed out from a Bonferroni run: q/p_ks is constant at 985949
-    # (relative spread 1e-4), matching metilene's own "Number of Tests" line,
-    # while q/p_mwu ranges over ~1200 orders of magnitude.
+    # metilene corrects the 2D-KS p-value (column 8), not the MWU p-value its
+    # manual states (inst/scripts/diagnose_metilene_qvalues.R).
     metilene_p_column = "2dks",
     metilene_mtc      = 2,   # metilene -c: 1 = Bonferroni, 2 = BH/FDR. Only affects
                              # the stored q_metilene column; set to 2 so it differs
-                             # from q_bh by DENOMINATOR alone, as a cross-check.
+                             # from q_bh by denominator alone, as a cross-check.
     # alpha only scales site-level deviations within each rate bin; the
     # efficiency correction is applied in full at any value. alpha < 1 shrinks
-    # sampling noise and inflated false positives on the real M1 2-vs-2 null
-    # (2026-10-27), so both default to 1 (no shrinkage), matching SMFnorm.
+    # sampling noise, which inflated false positives on the real M1 2-vs-2
+    # null, so both default to 1 (no shrinkage), matching SMFnorm.
     within_alpha = 1.0,
     between_alpha = 1.0,
     min_coverage = 10,
-    # Keep each run's metilene input files (about 1 GB per genome-wide run;
-    # a five-seed bias experiment is over 1.5 TB of them). Off by default.
+    # Keep each run's metilene input files (about 1 GB per genome-wide run).
+    # Off by default.
     keep_metilene_input = FALSE,
     # Cap on SMFnorm's number of rate bins (SMFnorm's own default is 50).
     max_quantiles = 50L,
     # Beta precision for per-site overdispersion (Inf = pure binomial).
-    # Calibrated to real M1 replicates by calibrate_replicate_noise.R after
-    # removing efficiency per rate bin (2026-10-28). The earlier value, 26,
-    # was ~5x too noisy: it was estimated without removing efficiency, which
-    # then counted as replicate noise.
+    # Calibrated to real M1 replicates by
+    # inst/scripts/calibrate_replicate_noise.R, after removing efficiency per
+    # rate bin so that it is not counted as replicate noise.
     dispersion_s = 128,
     sim_mode = "parametric",    # pseudo-group construction: "clone" or "parametric"
     # SMFnorm between-group rate step. TRUE by default: within-group
     # normalization alone keeps any efficiency difference between groups
-    # while removing replicate spread, so it makes that difference look MORE
-    # significant than raw (real M1 null: 22 -> 907 false positives). FALSE
-    # only when conditions are expected to differ genome-wide.
+    # while removing replicate spread, so it makes that difference look more
+    # significant than in raw data. FALSE only when conditions are expected
+    # to differ genome-wide.
     rate_between_groups = TRUE,
     # --- Replicate noise structure (parametric mode; see .draw_parametric_rep)
     # Shared-fragment noise: sites within fragment_bp share part of their
     # read-sampling noise, weight fragment_rho. Calibrated to real M1 data by
     # inst/scripts/calibrate_replicate_noise.R.
     fragment_bp   = 50L,
-    fragment_rho  = 0.59,     # M1, new data, chr1 (2026-10-28): cor_50 0.331 vs real 0.332
+    fragment_rho  = 0.59,     # reproduces the M1 residual correlation within 50 bp
     # Region-level biological variation between replicates (logit-scale SD per
     # bio_region_bp block). 0 = none, as in the M1 cell line; raise it as a
     # stress test for tissue- or patient-like replicates.
     bio_region_sd = 0,
     bio_region_bp = 1000L,
     # Which group carries each spike-in effect: "both" (half the regions each,
-    # at random) or "B" (all in group B, the original design).
+    # at random) or "B" (all in group B).
     spikein_groups = "both",
     # How labeling efficiency acts on true rates (parametric mode):
     # "multiplicative" = rate x efficiency; "logit" = shift on the logit scale
-    # with the same genome-wide loss. In real data (diagnose_efficiency_shape.R)
-    # a constant ratio fits 6 of 7 informative replicate pairs better; only the
-    # most extreme pair, M1 N3 vs N2, fits a logit shift better. Use "logit" as
-    # an alternative shape that SMFnorm's per-bin correction does not invert
-    # exactly. See .apply_efficiency().
+    # with the same genome-wide loss. A constant ratio fits most M-series
+    # replicate pairs better (inst/scripts/diagnose_efficiency_shape.R). Use
+    # "logit" as an alternative shape that SMFnorm's per-bin correction does
+    # not invert exactly. See .apply_efficiency().
     efficiency_model = "multiplicative"
   )
 
-  # Override from command line if provided.
-  #
-  # Keys are typed explicitly. Anything not listed here used to fall through to
-  # a raw character assignment, so `--within_alpha 0.5` silently produced the
-  # STRING "0.5" and then blew up as "non-numeric argument to binary operator"
-  # deep inside SMFnorm -- potentially hours into a multi-day run. Unknown keys
-  # were also silently ignored, so a typo ran the job at defaults.
+  # Override from the command line. Keys are typed explicitly so that a
+  # numeric option is never passed on as a string, and an unknown key is an
+  # error so that a typo does not run the job at defaults.
   int_keys  <- c("seed", "n_spikein_regions", "region_width_bp",
                  "metilene_min_cpg", "metilene_max_dist", "min_coverage",
                  "metilene_mtc", "min_sites", "max_median_spacing",
@@ -300,9 +272,6 @@ prepare_wt_replicates <- function(config) {
   message(sprintf("After shared-site filtering: %d sites per sample",
                   nrow(all_samples[[1]])))
 
-  # Print summary
-  # summarize_meth(all_samples)
-
   return(all_samples)
 }
 
@@ -311,10 +280,9 @@ prepare_wt_replicates <- function(config) {
 
 #' Validate requested scenario names against the available set.
 #'
-#' Without this, an empty/unknown `config$scenarios` selects zero scenarios, the
-#' results table comes back column-less, and the downstream compile step fails
-#' with a cryptic "object 'scenario' not found". This turns that into a clear,
-#' actionable message naming the offending entries.
+#' An empty or unknown `config$scenarios` would select zero scenarios and fail
+#' later in the compile step with "object 'scenario' not found". This stops
+#' early with a message naming the offending entries.
 #' @noRd
 .assert_known_scenarios <- function(requested, available) {
   if (length(requested) == 0L) {
@@ -347,9 +315,9 @@ run_null_simulation <- function(wt_reps, config) {
   scenarios <- scenarios[config$scenarios]
 
   null_results <- list()
-  # Per-scenario record of which methods could legitimately be applied. An
-  # inapplicable method produces no rows in the FP table, and a bare gap there
-  # reads as "scored zero". This makes the distinction explicit and auditable.
+  # Per-scenario record of which methods could be applied. An inapplicable
+  # method produces no rows in the FP table, and a bare gap there reads as
+  # "scored zero".
   applicability <- list()
 
   realized <- list()
@@ -383,7 +351,7 @@ run_null_simulation <- function(wt_reps, config) {
                       100 * sc$broad$fraction, sc$broad$effect))
     }
 
-    # Create pseudo-groups with efficiency distortion (clone mode: 3 vs 3)
+    # Create pseudo-groups with efficiency distortion
     pseudo <- create_pseudo_groups(
       replicates = wt_reps,
       efficiency_A = sc$efficiency_A,
@@ -437,8 +405,8 @@ run_null_simulation <- function(wt_reps, config) {
           keep_input = isTRUE(config$keep_metilene_input)
         )
       }, error = function(e) {
-        # Stop, naming where it failed. Substituting an empty table here used
-        # to score a failed DMR call as "0 false positives".
+        # Stop, naming where it failed: an empty table here would score a
+        # failed DMR call as "0 false positives".
         stop(sprintf("DMR calling failed for %s/%s: %s",
                      sc_name, m_name, conditionMessage(e)), call. = FALSE)
       })
@@ -538,11 +506,11 @@ run_spikein_simulation <- function(wt_reps, config) {
   spikein_regions <- spikein_regions[]
 
   # Which group carries each region's effect. With "both" (default), half the
-  # regions are assigned to each group at random. Putting every effect in group
-  # B -- which in the bias scenarios is also the less efficient group, and
-  # with "auto" direction every effect is an increase -- set the efficiency
-  # artifact against the signal in every region, so raw data looked worse than
-  # it would in a real experiment. Clone mode always uses group B.
+  # regions are assigned to each group at random. Putting every effect in
+  # group B, which in the bias scenarios is also the less efficient group,
+  # sets the efficiency artifact against the signal in every region, so raw
+  # data looks worse than it would in a real experiment. Clone mode always
+  # uses group B.
   spikein_groups <- config$spikein_groups %||% "both"
   if (sim_mode == "parametric" && identical(spikein_groups, "both")) {
     set.seed(config$seed + 3000)
@@ -629,7 +597,7 @@ run_spikein_simulation <- function(wt_reps, config) {
 
 
       if (sim_mode == "parametric") {
-        # Parametric: inject each region's effect into the pooled TRUE rate
+        # Parametric: inject each region's effect into the pooled true rate
         # of the group it is assigned to, then draw both groups independently
         # from their respective rates.
         pooled_p <- .pooled_rate(wt_reps)
@@ -663,7 +631,7 @@ run_spikein_simulation <- function(wt_reps, config) {
         names(distorted_B) <- paste0("PseudoB_", rep_names)
 
       } else {
-        # Clone: inject spike-ins into realized group-B counts BEFORE efficiency,
+        # Clone: inject spike-ins into realized group-B counts before efficiency,
         # then thin/resample both groups from the same source replicates.
         reps_B_injected <- lapply(seq_len(n_reps), function(i) {
           injection <- inject_spikein_dmrs(
@@ -703,7 +671,7 @@ run_spikein_simulation <- function(wt_reps, config) {
         )
       )
       
-      # Step 3: Run all normalization methods
+      # Run all normalization methods
       method_results <- run_all_methods(
         pseudo_groups = pseudo,
         methods = config$methods,
@@ -719,7 +687,7 @@ run_spikein_simulation <- function(wt_reps, config) {
       applicability[[result_key]] <- .applicability_rows(
         result_key, config$methods, method_results)
 
-      # Step 4: Call DMRs and evaluate
+      # Call DMRs and evaluate
       all_results[[result_key]] <- list()
       
       for (m_name in names(method_results)) {
@@ -744,8 +712,8 @@ run_spikein_simulation <- function(wt_reps, config) {
             keep_input = isTRUE(config$keep_metilene_input)
           )
         }, error = function(e) {
-          # Stop, naming where it failed. Substituting an empty table here
-          # used to score a failed DMR call as 0 sensitivity and 0 FP.
+          # Stop, naming where it failed: an empty table here would score a
+          # failed DMR call as 0 sensitivity and 0 FP.
           stop(sprintf("DMR calling failed for %s/%s/effect%.2f: %s",
                        sc_name, m_name, effect, conditionMessage(e)),
                call. = FALSE)
@@ -819,8 +787,8 @@ run_spikein_simulation <- function(wt_reps, config) {
   return(spikein_summary)
 }
 
-# Null-coalescing operator
-`%||%` <- function(x, y) if (is.null(x)) y else x # now in R >= 4.4
+# Null-coalescing operator (in base R from 4.4.0)
+`%||%` <- function(x, y) if (is.null(x)) y else x
 
 
 # Main entry point --------------------------------------------------------

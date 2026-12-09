@@ -31,10 +31,11 @@ Can be length n_reps (explicit per-replicate) or length 2 (min/max range).}
 
 \item{dispersion_s}{Optional Beta precision for beta-binomial overdispersion,
 passed to \code{\link[=simulate_efficiency]{simulate_efficiency()}}. \code{NULL}/\code{Inf} (default) = pure binomial.
-In "parametric" mode this is the primary noise knob (e.g. ~26 for M-series).}
+In "parametric" mode this is the primary noise setting (128 when
+calibrated on the M-series M1 replicates).}
 
 \item{matched_means}{Logical. Declare that this scenario is designed to have
-EQUAL group mean efficiencies, i.e. it contains no between-group artifact
+equal group mean efficiencies, i.e. it contains no between-group artifact
 and every call against it is a false positive. When \code{TRUE}, a realized
 between-group mean difference above 1e-8 is an error rather than a
 warning: a matched-mean scenario that has drifted is no longer a true
@@ -44,14 +45,14 @@ instead of the method. Set from the scenario definition's
 from the values.}
 
 \item{noise}{Structured replicate noise for "parametric" mode: \code{NULL}
-(site-independent, the original behaviour) or a list from
-\code{\link[=.noise_from_config]{.noise_from_config()}}. Ignored in "clone" and "split" modes.}
+(site-independent) or a list from \code{\link[=.noise_from_config]{.noise_from_config()}}. Ignored in
+"clone" and "split" modes.}
 
 \item{efficiency_model}{"multiplicative" or "logit" (see
 \code{\link[=.apply_efficiency]{.apply_efficiency()}}); "parametric" mode only. Clone mode thins counts
 binomially, which is inherently multiplicative.}
 
-\item{broad}{Optional list \verb{(domains, effect)}: raise group B's TRUE rate
+\item{broad}{Optional list \verb{(domains, effect)}: raise group B's true rate
 by \code{effect} inside \code{domains} (from \code{\link[=.select_broad_domains]{.select_broad_domains()}}), a genuine
 broad difference. "parametric" mode only.}
 }
@@ -70,15 +71,15 @@ batches and have different enzyme efficiencies.
 \details{
 Three modes are supported:
 \describe{
-\item{mode = "clone"}{(Default) All replicates are used for BOTH groups.
+\item{mode = "clone"}{(Default) All replicates are used for both groups.
 Each replicate is copied and distorted independently for group A and B,
-yielding a balanced N vs N design. NOTE: because both groups derive from
+yielding a balanced N vs N design. Because both groups derive from
 the same realized replicates, the shared biological signal cancels in the
 between-group contrast, making the null artificially tight. Prefer
 "parametric" for a correctly-calibrated null.}
 \item{mode = "split"}{Replicates are split in half: first half goes to
 group A, second half to group B. Requires ≥4 replicates for balanced design.}
-\item{mode = "parametric"}{Each replicate is drawn INDEPENDENTLY (per group)
+\item{mode = "parametric"}{Each replicate is drawn independently (per group)
 from a per-site pooled true rate \code{p = sum(mc)/sum(cov)}, reusing the real
 per-site coverage. The two groups share no realized noise, so between-group
 variance is generated rather than cancelled, and a single \code{dispersion_s}
@@ -96,7 +97,7 @@ ground truth rather than by re-using realized counts, in three layers:
 source replicates to one rate so all replicate variation can be
 regenerated and calibrated rather than inherited.
 \item Per-replicate draw (\code{.draw_parametric_rep()}, via
-\code{.betabinom_counts()}), reusing that replicate's REAL per-site coverage
+\code{.betabinom_counts()}), reusing that replicate's real per-site coverage
 \code{cov_ij}: efficiency sets the target mean \code{mu_ij = p_i * e_j}; a latent
 rate is drawn \code{lambda_ij ~ Beta(mu_ij * s, (1 - mu_ij) * s)} (precision
 \code{s = dispersion_s}, giving \code{Var = mu(1-mu)/(s+1)}; \code{s = Inf} reduces to
@@ -105,7 +106,7 @@ pure binomial); then \code{mc_ij ~ Binomial(cov_ij, lambda_ij)}.
 \code{seed + i}, group B: \code{seed + 1000 + i}). Under the null both groups are
 drawn from the same \code{p_i}, so the between-group difference comes only from
 independent sampling and efficiency, with no shared realized noise to
-cancel (the failure of clone mode).
+cancel (unlike clone mode).
 }
 Coverage is preserved, not redrawn: each pseudo-replicate inherits its source
 replicate's per-site coverage (total depth unchanged) and only the methylated

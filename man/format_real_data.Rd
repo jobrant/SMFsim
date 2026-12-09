@@ -14,5 +14,5 @@ List with GroupA, GroupB (using real names) compatible with methods.
 }
 \description{
 Adapts real two-group data to the PseudoA/PseudoB structure expected by
-the existing method runners, preserving real group names for metilene.
+the method runners, preserving real group names for metilene.
 }

@@ -15,7 +15,7 @@ Values < 1 reduce observed methylation proportional to accessibility.}
 \item{seed}{Optional integer seed for reproducibility.}
 
 \item{dispersion_s}{Optional Beta precision (\code{alpha + beta}) for beta-binomial
-overdispersion. \code{NULL} or \code{Inf} (default) uses the original pure-binomial
+overdispersion. \code{NULL} or \code{Inf} (default) uses the pure-binomial
 model. Calibrate with \code{inst/scripts/calibrate_replicate_noise.R} on
 replicates that are separate labeling reactions (128 for the M-series
 M1 replicates).}
@@ -28,9 +28,9 @@ For each site, resample methylated counts to reflect a simulated enzyme
 efficiency. Two noise models are supported:
 \describe{
 \item{Binomial (default)}{\code{new_mc ~ Binomial(original_mc, efficiency)}.
-This is the minimum-variance model and reproduces the original behavior
-exactly. Note \code{Binomial(mc, eff)} has the same marginal as
-\code{Binomial(cov, rate * eff)}, the form the beta-binomial path generalizes.}
+This is the minimum-variance model. \code{Binomial(mc, eff)} has the same
+marginal as \code{Binomial(cov, rate * eff)}, the form the beta-binomial path
+generalizes.}
 \item{Beta-binomial (\code{dispersion_s} finite)}{Draws a latent per-site rate
 \code{p ~ Beta(mu * s, (1 - mu) * s)} with \code{mu = rate * efficiency} and
 \code{s = dispersion_s}, then \code{new_mc ~ Binomial(cov, p)}. This injects

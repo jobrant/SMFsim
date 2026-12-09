@@ -29,12 +29,6 @@ batch correction, on the per-site rate matrix.
 }
 \details{
 The biological group is passed as \code{group} with \code{full_mod = TRUE} so it enters
-the model and is PROTECTED; only batch effects are removed. Batch defaults to
+the model and is protected; only batch effects are removed. Batch defaults to
 an efficiency stratum from \code{\link[=.efficiency_batch]{.efficiency_batch()}}, built by \code{batch_rule}.
-
-Note: an earlier version of this function hand-rolled a "mean-only"
-adjustment that subtracted each group's own mean and added the grand mean.
-That forces both group means to the grand mean at every site, making the
-group difference identically zero, so no DMR could ever be called. It was
-also not ComBat-met. Both problems are fixed here.
 }

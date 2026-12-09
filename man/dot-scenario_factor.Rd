@@ -15,8 +15,6 @@ Factor whose levels are the values present in \code{x}.
 \description{
 Returns \code{x} as a factor ordered by the canonical scenario order from
 \code{\link[=get_efficiency_scenarios]{get_efficiency_scenarios()}}. Values outside that order are appended rather
-than silently converted to \code{NA}. A hardcoded level vector that predated the
-between-group bias scenarios previously mapped every row to \code{NA}, collapsing
-all facets into a single empty panel.
+than converted to \code{NA}, which would drop their facets from a plot.
 }
 \keyword{internal}

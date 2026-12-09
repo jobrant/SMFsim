@@ -15,20 +15,17 @@
 A condition object, to be passed to \code{stop()}.
 }
 \description{
-A method is INAPPLICABLE when the scenario violates its assumptions by
-construction, so there is no meaningful result to produce -- as distinct from
-FAILING, where the method should have worked and did not. The canonical case
-is ComBatMet on the \verb{aligned_*} scenarios: their efficiency ranges do not
-overlap, so the median batch split reproduces the group labels exactly, batch
-is perfectly confounded with group, and no batch-correction method can
+A method is inapplicable when the scenario violates its assumptions by
+construction, so there is no meaningful result to produce. This is distinct
+from failing, where the method should have worked and did not. The canonical
+case is ComBatMet on the \verb{aligned_*} scenarios: their efficiency ranges do
+not overlap, so the median batch split reproduces the group labels exactly,
+batch is perfectly confounded with group, and no batch-correction method can
 separate artifact from biology.
 }
 \details{
-The distinction matters because the two need opposite handling.
-\code{\link[=run_all_methods]{run_all_methods()}} aborts the run on a failure -- a silently missing arm is
-far more expensive than a crash -- but merely records and skips an
-inapplicable one. Conflating them means either a correct refusal kills a
-multi-day benchmark, or a genuine crash is waved through; both have happened.
+The two need opposite handling. \code{\link[=run_all_methods]{run_all_methods()}} aborts the run on a
+failure, but records and skips an inapplicable method.
 
 Raise with \code{stop(.method_inapplicable(msg, method))}. The condition carries
 classes \code{c("smfsim_method_inapplicable", "error", "condition")}, so an

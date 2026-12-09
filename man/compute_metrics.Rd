@@ -19,8 +19,8 @@ sensitivity_significant (the last two \code{NA} when \code{regions_significant} 
 not supplied).
 }
 \description{
-Recall (sensitivity) is REGION-level: the fraction of truth regions detected
+Recall (sensitivity) is region-level: the fraction of truth regions detected
 by at least one call, so wide regions fragmented into several DMR calls are
-not double-counted. Precision is CALL-level: the fraction of called DMRs that
+not double-counted. Precision is call-level: the fraction of called DMRs that
 overlap a truth region. F1 combines the two.
 }

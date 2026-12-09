@@ -1,5 +1,3 @@
-#!/usr/bin/env Rscript
-
 # 05_plot_results.R
 # Generate publication-quality figures from simulation results
 
@@ -71,9 +69,7 @@ scenario_labels <- c(
 #'
 #' Returns `x` as a factor ordered by the canonical scenario order from
 #' [get_efficiency_scenarios()]. Values outside that order are appended rather
-#' than silently converted to `NA`. A hardcoded level vector that predated the
-#' between-group bias scenarios previously mapped every row to `NA`, collapsing
-#' all facets into a single empty panel.
+#' than converted to `NA`, which would drop their facets from a plot.
 #'
 #' @param x Character vector of scenario names.
 #' @return Factor whose levels are the values present in `x`.

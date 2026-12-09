@@ -25,15 +25,12 @@ group) and then re-centred on the authored mean. A length-2 input is
 always treated as a range unless \code{n_reps == 2}.
 }
 \details{
-The re-centring is not cosmetic. \code{rep_len()} duplicates the FIRST elements
-of the vector, which shifts the group mean by an amount that depends on
-which values happen to be listed first. In the within-group scenarios --
-whose defining property is that the two groups have MATCHED means and
-therefore contain no between-group artifact -- that silently injected a
-between-group efficiency difference. On the 4-replicate M-series, \code{severe}
-acquired a 0.075 difference with the sign REVERSED relative to the authored
-design, which is the artifact the "true null" calibration was then measuring.
-Re-centring makes the realized mean equal the authored mean for any
-\code{n_reps}, so a matched-mean scenario stays matched.
+Re-centring is needed because \code{rep_len()} repeats the first elements of the
+vector, which shifts the group mean by an amount that depends on the order
+of the values. In the within-group scenarios, where the two groups have
+matched means and so contain no between-group artifact, that shift would
+introduce a between-group efficiency difference. Re-centring makes the
+realized mean equal the authored mean for any \code{n_reps}, so a matched-mean
+scenario stays matched.
 }
 \keyword{internal}

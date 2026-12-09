@@ -2,7 +2,7 @@
 % Please edit documentation in R/01_simulate_efficiency.R
 \name{select_spikein_regions}
 \alias{select_spikein_regions}
-\title{Select random genomic regions for spike-in DMRs (legacy)}
+\title{Select random genomic regions for spike-in DMRs}
 \usage{
 select_spikein_regions(
   dt,

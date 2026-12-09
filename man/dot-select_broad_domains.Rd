@@ -30,10 +30,9 @@ data.table with \code{chr}, \code{start}, \code{end}, \code{win}.
 \description{
 Splits each chromosome into \code{domain_bp} windows and samples domains from
 the windows that contain sites and do not overlap any region in \code{exclude}
-(e.g. spike-in regions). The number sampled is \code{fraction} of ALL windows
+(e.g. spike-in regions). The number sampled is \code{fraction} of all windows
 with sites, so the domains cover the same share of the genome whether or
-not regions are excluded. (It used to be \code{fraction} of the windows left
-after exclusion: with 300 spike-in regions on one chromosome, "30\%" was
-11\%.) If too few windows are free, all of them are used, with a warning.
+not regions are excluded. If too few windows are free, all of them are
+used, with a warning.
 }
 \keyword{internal}

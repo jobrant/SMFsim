@@ -1,5 +1,3 @@
-#!/usr/bin/env Rscript
-
 # 06_additional_figures.R
 # Additional figures to better illustrate the precision-sensitivity tradeoff
 
@@ -19,7 +17,6 @@
 #' @return ggplot object
 plot_sensitivity_precision_panels <- function(spikein_dt, out_dir = NULL) {
 
-  # Exclude ComBatMet if it's just returning raw data
   plot_dt <- copy(spikein_dt)
   plot_dt[, method := factor(method, levels = names(method_colors))]
 

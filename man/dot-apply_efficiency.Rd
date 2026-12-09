@@ -19,23 +19,19 @@ Expected observed-rate vector.
 \description{
 \describe{
 \item{"multiplicative"}{\code{rate * efficiency}: every site loses the
-same fraction. The original SMFsim model, and exactly the shape a
-per-rate-bin correction undoes.}
+same fraction, which is exactly the shape a per-rate-bin correction
+undoes.}
 \item{"logit"}{\code{plogis(qlogis(rate) + delta)}, with \code{delta}
 from \code{\link[=.efficiency_shift]{.efficiency_shift()}} so the genome-wide mean loss matches
 \code{efficiency}. Compresses the loss near rates of 0 and 1.}
 }
 }
 \details{
-Evidence (diagnose_efficiency_shape.R, M-series chr1, 2026-10-28): across
-rate deciles 4-10, a constant ratio (multiplicative) fits 6 of 7 replicate
-pairs with a real efficiency difference better than a constant logit shift.
-The exception is the most extreme pair, M1 N3 vs N2 (logit difference
-0.68-0.70 across those deciles while the ratio drifts 1.4 -> 1.8 -> 1.4);
-N3 also mixes sequencing runs differently from the other M1 libraries. For
-moderate efficiency differences the two shapes are close at the low rates
-where most GpC sites lie. "multiplicative" is the default; "logit" is an
-alternative shape for robustness checks. In both, the matched-mean logit
-shift agrees with the observed one (e.g. 0.72 vs 0.69, 0.41 vs 0.41).
+"multiplicative" is the default: among M-series replicate pairs with a real
+efficiency difference, a constant ratio across rate levels fits most pairs
+better than a constant logit shift (\code{inst/scripts/diagnose_efficiency_shape.R}).
+For moderate efficiency differences the two shapes are close at the low
+rates where most GpC sites lie. "logit" is an alternative shape for
+robustness checks.
 }
 \keyword{internal}

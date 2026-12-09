@@ -23,7 +23,7 @@ efficiencies into a two-level label (\code{high_eff} / \code{low_eff}). Both use
 true simulated efficiencies, which an analyst would not have; they stand in
 for two kinds of experimental design.
 \describe{
-\item{"balanced" (default)}{Within EACH group, the more efficient half of
+\item{"balanced" (default)}{Within each group, the more efficient half of
 the replicates is \code{high_eff}. Every batch holds the same number of
 replicates from each group, as in an experiment that processes equal
 numbers of each condition per batch. This is the design ComBat is built
@@ -33,16 +33,16 @@ difference that lines up with group. It needs four or more replicates
 per group: with three, one batch holds only two samples, which
 ComBat_met cannot fit, and \code{\link[=run_combatmet]{run_combatmet()}} reports the arm as
 inapplicable.}
-\item{"median"}{Replicates above the median efficiency of ALL replicates
+\item{"median"}{Replicates above the median efficiency of all replicates
 are \code{high_eff}. Batch membership then depends on group whenever the
 groups differ in efficiency: a partially confounded design in the
 \verb{imbalanced_*} and \code{severe} scenarios (A = 3 high / 1 low, B = 1 high /
 3 low, or the reverse), and a perfectly confounded one in \verb{aligned_*},
 where \code{\link[=run_combatmet]{run_combatmet()}} refuses to run. Within a batch the two groups
 can differ in efficiency; with group protected in the model ComBat keeps
-that difference as biology. In the matched-mean \code{severe} null this gave
-7,791 false-positive DMRs against 11 with balanced labels
-(diagnose_combatmet_batch_labels.R, 2026-11-13).}
+that difference as biology, which produces false positives in the
+matched-mean \code{severe} null
+(\code{inst/scripts/diagnose_combatmet_batch_labels.R}).}
 }
 }
 \keyword{internal}

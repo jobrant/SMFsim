@@ -1,5 +1,3 @@
-#!/usr/bin/env Rscript
-
 # 02_run_methods.R
 # Apply normalization methods to simulated data and call DMRs
 
@@ -8,19 +6,16 @@
 
 #' Signal that a method cannot legitimately be applied to this scenario
 #'
-#' A method is INAPPLICABLE when the scenario violates its assumptions by
-#' construction, so there is no meaningful result to produce -- as distinct from
-#' FAILING, where the method should have worked and did not. The canonical case
-#' is ComBatMet on the `aligned_*` scenarios: their efficiency ranges do not
-#' overlap, so the median batch split reproduces the group labels exactly, batch
-#' is perfectly confounded with group, and no batch-correction method can
+#' A method is inapplicable when the scenario violates its assumptions by
+#' construction, so there is no meaningful result to produce. This is distinct
+#' from failing, where the method should have worked and did not. The canonical
+#' case is ComBatMet on the `aligned_*` scenarios: their efficiency ranges do
+#' not overlap, so the median batch split reproduces the group labels exactly,
+#' batch is perfectly confounded with group, and no batch-correction method can
 #' separate artifact from biology.
 #'
-#' The distinction matters because the two need opposite handling.
-#' [run_all_methods()] aborts the run on a failure -- a silently missing arm is
-#' far more expensive than a crash -- but merely records and skips an
-#' inapplicable one. Conflating them means either a correct refusal kills a
-#' multi-day benchmark, or a genuine crash is waved through; both have happened.
+#' The two need opposite handling. [run_all_methods()] aborts the run on a
+#' failure, but records and skips an inapplicable method.
 #'
 #' Raise with `stop(.method_inapplicable(msg, method))`. The condition carries
 #' classes `c("smfsim_method_inapplicable", "error", "condition")`, so an
@@ -46,8 +41,7 @@
 #' Turns the `method_inapplicable` / `method_failures` attributes of a
 #' [run_all_methods()] result into explicit rows. Without this, an inapplicable
 #' method simply has no row in the FP or metrics table, and a reader cannot tell
-#' that gap from a genuine zero -- the exact misreading that
-#' "ComBatMet found zero DMRs" came from.
+#' that gap from a genuine zero.
 #'
 #' @param scenario Scenario name.
 #' @param requested Character vector of methods that were requested.
@@ -97,7 +91,7 @@
       message(sprintf("  %-18s %-12s %s", not_applied$scenario[i],
                       not_applied$method[i], not_applied$status[i]))
     }
-    message("  Report these as their status, NOT as zero.")
+    message("  Report these as their status, not as zero.")
   }
   invisible(dt)
 }
@@ -133,9 +127,9 @@ format_for_smfnorm <-
 
 #' Filter pseudo-group samples to shared sites meeting the minimum coverage.
 #'
-#' SMFnorm requires all input samples to share the same site set. If we only
-#' apply `min_coverage` inside SMFnorm, samples with uneven coverage may be
-#' filtered differently and trigger unequal row counts.
+#' SMFnorm requires all input samples to share the same site set. If
+#' `min_coverage` were applied only inside SMFnorm, samples with uneven
+#' coverage could be filtered differently and end up with unequal row counts.
 #'
 #' @param pseudo_groups List from create_pseudo_groups().
 #' @param min_coverage Minimum per-sample coverage threshold.
@@ -331,8 +325,8 @@ run_SMFnorm <- function(pseudo_groups,
 # Method: ComBatMet (via external call) -----------------------------------
 
 # Cores for ComBat_met, from SMFSIM_COMBATMET_CORES (default 1). The adjusted
-# values are identical at any core count (checked 1 vs 4 on 40,000 sites,
-# 2026-11-18); ComBat_met is by far the slowest step of a benchmark run.
+# values do not depend on the core count; ComBat_met is by far the slowest
+# step of a benchmark run.
 .combatmet_cores <- function() {
   n <- suppressWarnings(as.integer(Sys.getenv("SMFSIM_COMBATMET_CORES", "1")))
   if (is.na(n) || n < 1L) 1L else n
@@ -346,7 +340,7 @@ run_SMFnorm <- function(pseudo_groups,
 #' true simulated efficiencies, which an analyst would not have; they stand in
 #' for two kinds of experimental design.
 #' \describe{
-#'   \item{"balanced" (default)}{Within EACH group, the more efficient half of
+#'   \item{"balanced" (default)}{Within each group, the more efficient half of
 #'     the replicates is `high_eff`. Every batch holds the same number of
 #'     replicates from each group, as in an experiment that processes equal
 #'     numbers of each condition per batch. This is the design ComBat is built
@@ -356,16 +350,16 @@ run_SMFnorm <- function(pseudo_groups,
 #'     per group: with three, one batch holds only two samples, which
 #'     ComBat_met cannot fit, and [run_combatmet()] reports the arm as
 #'     inapplicable.}
-#'   \item{"median"}{Replicates above the median efficiency of ALL replicates
+#'   \item{"median"}{Replicates above the median efficiency of all replicates
 #'     are `high_eff`. Batch membership then depends on group whenever the
 #'     groups differ in efficiency: a partially confounded design in the
 #'     `imbalanced_*` and `severe` scenarios (A = 3 high / 1 low, B = 1 high /
 #'     3 low, or the reverse), and a perfectly confounded one in `aligned_*`,
 #'     where [run_combatmet()] refuses to run. Within a batch the two groups
 #'     can differ in efficiency; with group protected in the model ComBat keeps
-#'     that difference as biology. In the matched-mean `severe` null this gave
-#'     7,791 false-positive DMRs against 11 with balanced labels
-#'     (diagnose_combatmet_batch_labels.R, 2026-11-13).}
+#'     that difference as biology, which produces false positives in the
+#'     matched-mean `severe` null
+#'     (`inst/scripts/diagnose_combatmet_batch_labels.R`).}
 #' }
 #'
 #' @param params `params` element of a [create_pseudo_groups()] result.
@@ -399,14 +393,8 @@ run_SMFnorm <- function(pseudo_groups,
 #' batch correction, on the per-site rate matrix.
 #'
 #' The biological group is passed as `group` with `full_mod = TRUE` so it enters
-#' the model and is PROTECTED; only batch effects are removed. Batch defaults to
+#' the model and is protected; only batch effects are removed. Batch defaults to
 #' an efficiency stratum from [.efficiency_batch()], built by `batch_rule`.
-#'
-#' Note: an earlier version of this function hand-rolled a "mean-only"
-#' adjustment that subtracted each group's own mean and added the grand mean.
-#' That forces both group means to the grand mean at every site, making the
-#' group difference identically zero, so no DMR could ever be called. It was
-#' also not ComBat-met. Both problems are fixed here.
 #'
 #' @param pseudo_groups List from [create_pseudo_groups()].
 #' @param batch Optional explicit batch factor, one entry per replicate ordered
@@ -451,17 +439,13 @@ run_combatmet <- function(pseudo_groups, batch = NULL,
                 collapse = ", "))
 
   # ComBat cannot separate a batch effect from biology when every batch level
-  # sits entirely inside one group. Refuse rather than silently returning
-  # group-centred (zero-difference) data, which is what the old implementation
-  # did for every scenario.
-  #
-  # This is signalled as an INAPPLICABLE condition rather than a plain error,
-  # because it is the expected, correct outcome for the aligned_* scenarios
-  # (non-overlapping efficiency ranges, so the median split reproduces the group
-  # labels exactly) -- not a defect. run_all_methods() skips an inapplicable
-  # method and records it, instead of treating it as a failed arm and aborting
-  # the run. Report it as "inapplicable under perfect confounding", never as
-  # zero sensitivity.
+  # sits entirely inside one group. This is signalled as an inapplicable
+  # condition rather than a plain error because it is the expected outcome
+  # for the aligned_* scenarios (non-overlapping efficiency ranges, so the
+  # median split reproduces the group labels exactly). run_all_methods()
+  # records and skips an inapplicable method instead of aborting the run.
+  # Report it as "inapplicable under perfect confounding", not as zero
+  # sensitivity.
   confounded <- all(rowSums(table(batch, group) > 0) == 1)
   if (nlevels(batch) < 2 || confounded) {
     stop(.method_inapplicable(
@@ -474,10 +458,10 @@ run_combatmet <- function(pseudo_groups, batch = NULL,
   }
 
   # ComBat_met cannot fit a batch of fewer than three samples: it stops with
-  # "subscript out of bounds" (checked on 2- and 3-sample batches, 2026-11-13).
-  # Balanced labels need four or more replicates per group to avoid this; with
-  # three, one batch holds a single replicate from each group. Record that as
-  # inapplicable instead of letting the crash abort the whole run.
+  # "subscript out of bounds". Balanced labels need four or more replicates
+  # per group to avoid this; with three, one batch holds a single replicate
+  # from each group. Record that as inapplicable so the error does not abort
+  # the whole run.
   batch_sizes <- table(batch)
   if (any(batch_sizes < 3)) {
     stop(.method_inapplicable(
@@ -581,39 +565,36 @@ prepare_metilene_input <- function(split_data, out_dir) {
 #' DMRs are kept if their q-value is below `q_cutoff`. Two q-values are stored:
 #' \describe{
 #'   \item{`q_metilene` (default)}{metilene's column-4 q-value, corrected over
-#'     ALL tested segments using the method chosen by `mtc`: Bonferroni
+#'     all tested segments using the method chosen by `mtc`: Bonferroni
 #'     (`mtc = 1`, metilene's own default) or Benjamini-Hochberg / FDR
 #'     (`mtc = 2`). Because the denominator covers every tested segment rather
 #'     than only the emitted ones, this is the statistically valid choice for
-#'     the standard `min_diff > 0` workflow. Validated against the null (gives
-#'     ~0 false positives where it should).}
-#'   \item{`q_bh`}{Benjamini-Hochberg recomputed in R from metilene's
-#'     Mann-Whitney U p-value (column 7), corrected over the FULL number of
+#'     the standard `min_diff > 0` workflow.}
+#'   \item{`q_bh`}{Benjamini-Hochberg recomputed in R from the metilene
+#'     p-value chosen by `p_column`, corrected over the full number of
 #'     tests metilene reports (`Number of Tests:` on stderr, read by
 #'     [.metilene_n_tests()]), not over the emitted rows.}
 #' }
 #'
-#' The denominator is the whole problem here. metilene emits far fewer segments
-#' than it tests - on one comparison, 985949 tests against 32162 emitted rows at
-#' `-d 0`, and only 568 rows at `-d 0.1`. Running `p.adjust()` over the emitted
-#' rows therefore under-corrects by roughly 30x at `-d 0` and 1700x at
-#' `-d 0.1`; the latter produced 819 false positives in a true null where the
-#' column-4 q gave 0.
+#' The denominator matters because metilene emits far fewer segments than it
+#' tests, and fewer still as `min_diff` rises. Running `p.adjust()` over the
+#' emitted rows alone therefore under-corrects, by orders of magnitude at
+#' `min_diff = 0.1`.
 #'
 #' To compute your own FDR in R rather than relying on metilene's correction:
 #' ```
 #' call_dmrs_metilene(..., min_diff = 0, q_source = "BH", min_effect = 0.1)
 #' ```
 #' `min_diff` is metilene's `-d` (which segments get emitted), while
-#' `min_effect` is an R-side `|mean_diff|` filter applied AFTER q-value
+#' `min_effect` is an R-side `|mean_diff|` filter applied after q-value
 #' filtering, so significance and effect size stay separable.
 #'
-#' Assumption worth stating in any write-up: supplying `p.adjust()` a subset of
-#' p-values with `n =` the full test count treats the withheld tests as
-#' non-significant. That is appropriate when the withheld tests are less
-#' significant than the emitted ones, which is why `min_diff = 0` matters - it
-#' makes the emitted set as complete as metilene will report. Validate against
-#' the null (a true null should yield ~0 false positives) rather than assuming.
+#' Supplying `p.adjust()` a subset of p-values with `n =` the full test count
+#' treats the withheld tests as non-significant. That is appropriate when the
+#' withheld tests are less significant than the emitted ones, which is why
+#' `min_diff = 0` matters: it makes the emitted set as complete as metilene
+#' will report. Validate against a null comparison, which should yield about
+#' zero false positives.
 #'
 #' @param split_data Named list with PseudoA and PseudoB.
 #' @param out_dir Output directory.
@@ -628,23 +609,21 @@ prepare_metilene_input <- function(split_data, out_dir) {
 #' @param p_column Which metilene p-value the R-side BH is computed from:
 #'   "2dks" (column 8, 2D Kolmogorov-Smirnov; the default) or "mwu" (column 7,
 #'   Mann-Whitney U). metilene's manual says its q-value corrects the MWU
-#'   p-value, but that is WRONG for de-novo mode: verified by backing the
-#'   denominator out of a Bonferroni run, `q / p_2dks` is constant at metilene's
-#'   reported test count while `q / p_mwu` varies over ~1200 orders of
-#'   magnitude. Defaulting to "2dks" keeps `q_bh` and `q_metilene` measuring the
-#'   same underlying statistic, so they differ only by correction method and
-#'   denominator. See `inst/scripts/diagnose_metilene_qvalues.R`.
+#'   p-value, but in de-novo mode it corrects the 2D-KS p-value: in a
+#'   Bonferroni run, `q / p_2dks` is constant at metilene's reported test
+#'   count while `q / p_mwu` is not. Defaulting to "2dks" keeps `q_bh` and
+#'   `q_metilene` measuring the same underlying statistic, so they differ only
+#'   by correction method and denominator. See
+#'   `inst/scripts/diagnose_metilene_qvalues.R`.
 #' @param min_effect Minimum `|mean_diff|` required of a DMR, applied in R
-#'   AFTER q-value filtering. Default 0 (no filtering) preserves the historical
-#'   behaviour, where the effect-size cut was done solely by metilene's `-d`.
-#'   Set this together with `min_diff = 0` and `q_source = "BH"` to compute the
-#'   FDR yourself over all tested segments.
+#'   after q-value filtering. Default 0 (no filtering) leaves the effect-size
+#'   cut to metilene's `-d`. Set this together with `min_diff = 0` and
+#'   `q_source = "BH"` to compute the FDR yourself over all tested segments.
 #' @param mtc Multiple-testing correction metilene applies to its column-4
-#'   q-value, passed through as `-c`: 1 = Bonferroni (metilene's default,
-#'   retained here so existing results stay reproducible), 2 = Benjamini-Hochberg
-#'   (FDR). Note that `mtc = 2` computes BH over ALL tested segments inside
-#'   metilene, which is NOT the same as - and is statistically preferable to -
-#'   the selection-biased `q_source = "BH"` recomputation.
+#'   q-value, passed through as `-c`: 1 = Bonferroni (metilene's default),
+#'   2 = Benjamini-Hochberg (FDR). `mtc = 2` computes BH over all tested
+#'   segments inside metilene, which is not the same as, and is statistically
+#'   preferable to, the `q_source = "BH"` recomputation over emitted segments.
 #' @param keep_input Keep the metilene input files (`metilene_input/` under
 #'   `out_dir`, about 1 GB per genome-wide run) after a completed run. Default
 #'   FALSE: they are deleted; the calls and the log are kept.
@@ -675,7 +654,7 @@ call_dmrs_metilene <- function(split_data,
          "(Benjamini-Hochberg/FDR); got ", deparse(mtc), ".", call. = FALSE)
   }
 
-  # The R-side BH is only honest over a complete set of tested segments. With
+  # The R-side BH is only valid over a complete set of tested segments. With
   # metilene's -d pre-filter in play, the .bed holds only high-difference
   # candidates, so p.adjust() sees a selected subset and under-corrects.
   if (q_source == "BH" && min_diff > 0) {
@@ -696,9 +675,8 @@ call_dmrs_metilene <- function(split_data,
   input_dir <- file.path(out_dir, "metilene_input")
   bedgraph_files <- prepare_metilene_input(split_data, input_dir)
 
-  # Build metilene command
-  # metilene expects a single input file with group columns interleaved
-  # We need to merge group A and group B bedGraphs
+  # metilene expects a single input file holding both groups' columns, so the
+  # group A and group B bedGraphs are merged.
   merged_input <- .merge_group_bedgraphs(
     bedgraph_files$groupA,
     bedgraph_files$groupB,
@@ -712,9 +690,8 @@ call_dmrs_metilene <- function(split_data,
   out_file <- file.path(out_dir, "metilene_dmrs.bed")
 
   # metilene reports its total test count on stderr ("Number of Tests: N").
-  # That is the correct BH denominator, and it is much larger than the number of
-  # segments emitted: on one comparison, 985949 tests vs 32162 emitted rows even
-  # at -d 0. Capture the log rather than discarding it to /dev/null.
+  # That is the correct BH denominator (see .metilene_n_tests()), so the log
+  # is captured.
   log_file <- file.path(out_dir, "metilene_log.txt")
 
   # -c selects metilene's multiple-testing correction for its column-4 q-value:
@@ -730,13 +707,11 @@ call_dmrs_metilene <- function(split_data,
   exit_code <- system(cmd)
   n_tests <- .metilene_n_tests(log_file)
 
-  # A metilene run that did not complete must stop the analysis. Returning an
-  # empty table here (as this function used to) scores a crash as "0 DMRs" -
-  # a perfect null, and zero sensitivity in a spike-in - and the warning was
-  # deferred to the end of an Rscript log where nobody saw it. Two signs of an
-  # incomplete run: a non-zero exit (e.g. 137 when killed for memory), or a log
-  # without metilene's final "Number of Tests" line, which every completed run
-  # prints (checked across 382 runs, 2026-10-27).
+  # A metilene run that did not complete must stop the analysis: an empty
+  # table would score a crash as "0 DMRs", a perfect null and zero sensitivity
+  # in a spike-in. Two signs of an incomplete run: a non-zero exit (e.g. 137
+  # when killed for memory), or a log without metilene's final "Number of
+  # Tests" line, which every completed run prints.
   if (exit_code != 0 || is.na(n_tests)) {
     log_tail <- if (file.exists(log_file)) {
       paste(utils::tail(readLines(log_file, warn = FALSE), 10), collapse = "\n  ")
@@ -776,7 +751,7 @@ call_dmrs_metilene <- function(split_data,
     setnames(dmrs, 1:8, c("chr", "start", "end", "q_metilene", "mean_diff",
                           "n_sites", "p_mwu", "p_2dks"))
 
-    # BH over ALL tests metilene performed, not just the rows it emitted.
+    # BH over all tests metilene performed, not just the rows it emitted.
     # p.adjust(n =) treats the unreported tests as non-significant, which is the
     # correct conservative handling: metilene emits its best-scoring segments,
     # so the withheld tests are less significant than the reported ones.
@@ -931,7 +906,7 @@ run_all_methods <- function(pseudo_groups,
                               between_alpha = 1.0,
                               min_coverage = 10
                             )) {
-  # NOTE: min_coverage is applied upstream at load time (prepare_wt_replicates /
+  # min_coverage is applied upstream at load time (prepare_wt_replicates /
   # load_real_data), before find_shared_sites, so every method here receives the
   # identical filtered, shared-site set. Do not filter again at this stage.
   if (length(methods) == 0L) {
@@ -958,8 +933,7 @@ run_all_methods <- function(pseudo_groups,
 
     # Capture the error text rather than only warning() with it. Under Rscript
     # warning() is deferred to the end of the log, and if the run ends with
-    # "There were N warnings (use warnings() to see them)" the reason is lost
-    # for good -- which is what happened to the 2026-09-02 headline run.
+    # "There were N warnings (use warnings() to see them)" the reason is lost.
     err  <- NULL
     skip <- NULL
     result <- tryCatch({
@@ -973,8 +947,8 @@ run_all_methods <- function(pseudo_groups,
              ComBatMet_median = run_combatmet(pseudo_copy, batch_rule = "median"),
              stop("Unknown method: ", m)
       )
-    # The inapplicable handler MUST come first: the condition also carries
-    # class "error", and tryCatch() dispatches to the FIRST matching handler.
+    # The inapplicable handler must come first: the condition also carries
+    # class "error", and tryCatch() dispatches to the first matching handler.
     }, smfsim_method_inapplicable = function(c) {
       skip <<- conditionMessage(c)
       NULL
@@ -986,17 +960,14 @@ run_all_methods <- function(pseudo_groups,
     elapsed <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 
     if (!is.null(skip)) {
-      # Expected and correct: the scenario violates this method's assumptions
-      # by construction, so there is no result to produce. Record it so it can
-      # be reported as inapplicable rather than as zero, and carry on.
+      # The scenario violates this method's assumptions by construction, so
+      # there is no result to produce. Record it so it can be reported as
+      # inapplicable rather than as zero.
       inapplicable[[m]] <- skip
       message(sprintf(
         "Method %s SKIPPED after %.1f seconds - INAPPLICABLE: %s",
         m, elapsed, skip))
     } else if (is.null(result)) {
-      # Do NOT report a failed method as "completed". The old message printed
-      # before the is.null() guard, so a method that errored still logged
-      # "Method SMFnorm completed in 9.5 seconds" and was then dropped.
       if (is.null(err)) err <- "returned NULL without signalling an error"
       failures[[m]] <- err
       message(sprintf("Method %s FAILED after %.1f seconds: %s",
@@ -1009,22 +980,17 @@ run_all_methods <- function(pseudo_groups,
     }
   }
 
-  # --- Completeness backstop ----------------------------------------------
-  # A silently missing arm is far more expensive than a crash. Downstream, a
-  # dropped method is indistinguishable from one that was never requested: its
-  # row is simply absent from the FP/metrics table, which reads as if it had
-  # scored zero. That is how a multi-day benchmark completed "successfully"
-  # with SMFnorm -- the method the paper is about -- absent from every block.
+  # --- Completeness check -------------------------------------------------
+  # Downstream, a dropped method is indistinguishable from one that was never
+  # requested: its row is simply absent from the FP/metrics table, which reads
+  # as if it had scored zero. So a method that failed stops the run.
+  # SMFSIM_ALLOW_METHOD_FAILURE=1 downgrades this to a warning for the cases
+  # where a partial result is wanted (e.g. ComBatMet on a machine where it is
+  # not installed); do not use it when generating figures.
   #
-  # The trade-off is real: this turns a transient single-method failure into a
-  # dead run. SMFSIM_ALLOW_METHOD_FAILURE=1 downgrades it to a warning for the
-  # cases where a partial result is genuinely wanted (e.g. ComBatMet on a
-  # machine where it is not installed). Use it deliberately, and never when
-  # generating figures -- the arm will be missing, not zero.
-  # Inapplicable methods are NOT missing arms -- they are a recorded, correct
-  # outcome (see .method_inapplicable). Excluding them here is what lets a
-  # headline run cover both aligned_* (ComBatMet inapplicable) and imbalanced_*
-  # (ComBatMet applicable) in one job, while still aborting if SMFnorm breaks.
+  # Inapplicable methods are not missing arms: they are a recorded outcome
+  # (see .method_inapplicable()). Excluding them here lets one run cover both
+  # aligned_* (ComBatMet inapplicable) and imbalanced_* (ComBatMet applicable).
   missing <- setdiff(methods, c(names(results), names(inapplicable)))
   if (length(missing)) {
     detail <- paste(sprintf("  - %s: %s", missing, failures[missing]),

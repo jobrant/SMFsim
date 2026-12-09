@@ -7,8 +7,7 @@
 plot_dmr_counts(dmr_list, out_dir = NULL, subtitle = NULL)
 }
 \arguments{
-\item{subtitle}{Optional plot subtitle (e.g. the group contrast). Default
-NULL leaves it blank rather than hardcoding a label.}
+\item{subtitle}{Optional plot subtitle (e.g. the group contrast).}
 }
 \description{
 Bar plot of total DMR counts per method

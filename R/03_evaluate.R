@@ -1,5 +1,3 @@
-#!/usr/bin/env Rscript
-
 # 03_evaluate.R
 # Evaluate DMR calls: classify TP/FP/FN and compute performance metrics
 
@@ -26,7 +24,6 @@
 classify_dmrs <- function(called_dmrs, truth_regions = NULL, min_overlap_bp = 1) {
 
   # Null simulation: everything is FP
-
   if (is.null(truth_regions) || nrow(truth_regions) == 0) {
     n_called <- nrow(called_dmrs)
     classification <- copy(called_dmrs)
@@ -54,11 +51,8 @@ classify_dmrs <- function(called_dmrs, truth_regions = NULL, min_overlap_bp = 1)
     ))
   }
 
-  # One implementation only. A second, interval-based fallback used to run
-  # when GenomicRanges was missing; it counted overlap width differently and
-  # matched each call to at most one region, so the same calls scored
-  # differently depending on which packages were installed (on one random
-  # input: 132 vs 113 TP calls, 107 vs 87 regions detected).
+  # GenomicRanges is required rather than optional, so that overlaps are
+  # counted the same way on every installation.
   if (!requireNamespace("GenomicRanges", quietly = TRUE) ||
       !requireNamespace("IRanges", quietly = TRUE) ||
       !requireNamespace("S4Vectors", quietly = TRUE)) {
@@ -83,7 +77,6 @@ classify_dmrs <- function(called_dmrs, truth_regions = NULL, min_overlap_bp = 1)
     ranges = IRanges::IRanges(start = truth_regions$start, end = truth_regions$end)
   )
 
-  # Find overlaps
   # Calls on a chromosome with no truth region are ordinary false positives;
   # GenomicRanges warns when the two sets share no chromosome at all.
   hits <- withCallingHandlers(
@@ -140,9 +133,9 @@ classify_dmrs <- function(called_dmrs, truth_regions = NULL, min_overlap_bp = 1)
 
 #' Compute performance metrics from a classify_dmrs() summary
 #'
-#' Recall (sensitivity) is REGION-level: the fraction of truth regions detected
+#' Recall (sensitivity) is region-level: the fraction of truth regions detected
 #' by at least one call, so wide regions fragmented into several DMR calls are
-#' not double-counted. Precision is CALL-level: the fraction of called DMRs that
+#' not double-counted. Precision is call-level: the fraction of called DMRs that
 #' overlap a truth region. F1 combines the two.
 #'
 #' @param summary_vec Named vector with TP, FP, FN (and, for spike-in,
@@ -158,7 +151,8 @@ compute_metrics <- function(summary_vec) {
   FP <- unname(summary_vec["FP"])   # call-level
   FN <- unname(summary_vec["FN"])   # region-level (undetected truth regions)
 
-  # Region-level fields (fall back to call-based values for legacy summaries).
+  # Region-level fields (fall back to call-based values when a summary lacks
+  # them).
   n_regions <- if ("n_regions" %in% names(summary_vec))
     unname(summary_vec["n_regions"]) else (TP + FN)
   regions_detected <- if ("regions_detected" %in% names(summary_vec))

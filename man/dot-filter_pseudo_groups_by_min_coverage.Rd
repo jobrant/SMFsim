@@ -15,7 +15,7 @@
 Pseudo-group list with all samples filtered to the same shared sites.
 }
 \description{
-SMFnorm requires all input samples to share the same site set. If we only
-apply \code{min_coverage} inside SMFnorm, samples with uneven coverage may be
-filtered differently and trigger unequal row counts.
+SMFnorm requires all input samples to share the same site set. If
+\code{min_coverage} were applied only inside SMFnorm, samples with uneven
+coverage could be filtered differently and end up with unequal row counts.
 }

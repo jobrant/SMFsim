@@ -12,10 +12,7 @@ run_all_methods_real(
 )
 }
 \arguments{
-\item{real_data}{List from load_real_data().
-ComBat-met is not run on real data: its batch labels are derived from the
-simulated efficiencies (see \code{.efficiency_batch()}), which real samples do
-not have.}
+\item{real_data}{List from load_real_data().}
 
 \item{methods}{Character vector of methods to run: "raw", "downsampled",
 "SMFnorm".}
@@ -28,5 +25,7 @@ as in \code{\link[=parse_args]{parse_args()}}).}
 Named list of results per method, each with $data (split by group).
 }
 \description{
-Run all normalization methods on real two-group data
+ComBat-met is not run on real data: its batch labels are derived from the
+simulated efficiencies (see \code{.efficiency_batch()}), which real samples do
+not have.
 }

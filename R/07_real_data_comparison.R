@@ -1,18 +1,14 @@
-#!/usr/bin/env Rscript
-
 # 07_real_data_comparison.R
 # Compare normalization methods on real biological data (e.g. M1 vs M2)
 #
-# Both groups need replicates that are separate labeling reactions. The
-# public NOMe-seq data (PrEC, PC, HMEC, MCF7) have one library per cell type,
-# so their A/B/C files are sequencing repeats and are not suitable here.
+# Both groups need replicates that are separate labeling reactions; repeated
+# sequencing of one library is not suitable.
 #
-# Unlike the simulation, there is no ground truth here. Instead we evaluate:
-#   1. DMR counts per method (overcorrection vs undercorrection)
-#   2. DMR overlap between methods (Venn/UpSet)
-#   3. Effect size distributions per method
-#   4. Genomic feature enrichment of method-specific DMRs
-#   5. (Optional) Concordance with orthogonal ATAC-seq data
+# There is no ground truth here, so the comparison reports:
+#   1. DMR counts per method
+#   2. DMR overlap between methods
+#   3. Effect size distributions per method, and of the DMRs a method loses
+#      relative to raw data
 
 
 # Data loading ------------------------------------------------------------
@@ -55,8 +51,8 @@ load_real_data <- function(config, group_A = "M1", group_B = "M2") {
 
   # Filter to standard chromosomes before find_shared_sites(). Non-standard
   # contigs (e.g. *_random, Un_*) break SMFnorm's .chr_to_int() (NA coercion)
-  # and corrupt the shared-site intersection, leaving replicates with mismatched
-  # row counts. Mirrors prepare_wt_replicates().
+  # and the shared-site intersection, leaving replicates with mismatched
+  # row counts. Same filter as prepare_wt_replicates().
   if (config$standard_chr_only %||% TRUE) {
     pattern <- config$chr_pattern %||% "^(chr)?([0-9]{1,2}|X|Y)$"
     n_before <- nrow(all_samples[[1]])
@@ -111,7 +107,7 @@ load_real_data <- function(config, group_A = "M1", group_B = "M2") {
 #' Format real data as pseudo_groups-style list for method runners
 #'
 #' Adapts real two-group data to the PseudoA/PseudoB structure expected by
-#' the existing method runners, preserving real group names for metilene.
+#' the method runners, preserving real group names for metilene.
 #'
 #' @param real_data List from load_real_data().
 #' @return List with GroupA, GroupB (using real names) compatible with methods.
@@ -129,11 +125,11 @@ format_real_data <- function(real_data) {
 
 #' Run all normalization methods on real two-group data
 #'
-#' @param real_data List from load_real_data().
 #' ComBat-met is not run on real data: its batch labels are derived from the
 #' simulated efficiencies (see `.efficiency_batch()`), which real samples do
 #' not have.
 #'
+#' @param real_data List from load_real_data().
 #' @param methods Character vector of methods to run: "raw", "downsampled",
 #'   "SMFnorm".
 #' @param SMFnorm_params Named list of SMFnorm parameters: `within_alpha`,
@@ -471,8 +467,7 @@ classify_method_dmrs <- function(dmr_list,
 
 #' Bar plot of total DMR counts per method
 #'
-#' @param subtitle Optional plot subtitle (e.g. the group contrast). Default
-#'   NULL leaves it blank rather than hardcoding a label.
+#' @param subtitle Optional plot subtitle (e.g. the group contrast).
 plot_dmr_counts <- function(dmr_list, out_dir = NULL, subtitle = NULL) {
   count_dt <- data.table(
     method = names(dmr_list),
@@ -538,7 +533,7 @@ plot_lost_dmr_effects <- function(dmr_list, classification, out_dir = NULL) {
     lost <- classification$lost[[m]]
     if (nrow(lost) == 0) next
 
-    # Find retained (reference DMRs NOT lost)
+    # Find retained (reference DMRs not lost)
     ref_dmrs <- dmr_list[["raw"]]
     ref_gr <- GenomicRanges::GRanges(
       seqnames = ref_dmrs$chr,
@@ -580,7 +575,7 @@ plot_overlap_heatmap <- function(overlap_dt, out_dir = NULL) {
   # Build a symmetric matrix of shared counts
   methods <- unique(c(overlap_dt$method_A, overlap_dt$method_B))
 
-  # Make full pairwise table including self-comparisons
+  # Both orderings of each pair, so the heatmap is symmetric
   full_dt <- rbind(
     overlap_dt[, .(method_A, method_B, shared)],
     overlap_dt[, .(method_A = method_B, method_B = method_A, shared)]

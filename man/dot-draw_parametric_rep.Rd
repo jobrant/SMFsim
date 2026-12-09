@@ -25,12 +25,11 @@
 
 \item{dispersion_s}{Optional Beta precision (\code{NULL}/\code{Inf} = binomial).}
 
-\item{noise}{\code{NULL} (site-independent noise, the original behaviour) or a
-list from \code{\link[=.noise_from_config]{.noise_from_config()}}.}
+\item{noise}{\code{NULL} (site-independent noise) or a list from
+\code{\link[=.noise_from_config]{.noise_from_config()}}.}
 
 \item{efficiency_model}{How efficiency acts on the true rate:
-"multiplicative" (default here, the original behaviour) or "logit"; see
-\code{\link[=.apply_efficiency]{.apply_efficiency()}}.}
+"multiplicative" (default) or "logit"; see \code{\link[=.apply_efficiency]{.apply_efficiency()}}.}
 }
 \value{
 data.table copy of \code{template} with regenerated \code{mc} and \code{rate}.
@@ -55,7 +54,7 @@ so the dispersion calibration is unchanged. (Sharing the Beta latent
 instead cannot reach the observed correlation when overdispersion is
 low: the correlation comes from shared reads, not shared rates.)}
 \item{Region-level biological variation (\code{bio_region_sd},
-\code{bio_region_bp})}{Each replicate gets its own shift of the TRUE rate,
+\code{bio_region_bp})}{Each replicate gets its own shift of the true rate,
 normal on the logit scale with SD \code{bio_region_sd}, shared by all sites
 in a \code{bio_region_bp} block, applied before efficiency. This is the
 between-individual variation of tissue or patient samples. The M1 cell

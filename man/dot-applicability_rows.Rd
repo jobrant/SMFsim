@@ -20,7 +20,6 @@ data.table with scenario, method, status, reason.
 Turns the \code{method_inapplicable} / \code{method_failures} attributes of a
 \code{\link[=run_all_methods]{run_all_methods()}} result into explicit rows. Without this, an inapplicable
 method simply has no row in the FP or metrics table, and a reader cannot tell
-that gap from a genuine zero -- the exact misreading that
-"ComBatMet found zero DMRs" came from.
+that gap from a genuine zero.
 }
 \keyword{internal}
