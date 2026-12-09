@@ -29,14 +29,16 @@
 # purely multiplicative efficiency gives the same relative spread in each.
 #
 # Usage, from the manuscript root:
-#   Rscript SMFsim/inst/scripts/estimate_efficiency_sd.R [out_dir]
-# Datasets are set below. out_dir defaults to results/efficiency_sd; the
-# per-sample bin counts are cached there.
+#   Rscript SMFsim/inst/scripts/estimate_efficiency_sd.R [out_dir] [groups]
+# out_dir defaults to results/efficiency_sd; the per-sample bin counts are
+# cached there. groups is a comma-separated list of M-series groups to pool
+# (default M1,M2, the conditions used in the manuscript), or "all".
 
 suppressMessages(library(data.table))
 
 args <- commandArgs(trailingOnly = TRUE)
-out_dir <- if (length(args)) args[1] else "results/efficiency_sd"
+out_dir <- if (length(args) >= 1) args[1] else "results/efficiency_sd"
+m_groups <- if (length(args) >= 2) args[2] else "M1,M2"
 dir.create(file.path(out_dir, "bins"), recursive = TRUE, showWarnings = FALSE)
 
 bin_bp  <- 1000L
@@ -47,6 +49,17 @@ m_sheet <- fread("data/m-series/sample_sheet.csv")
 m_series <- m_sheet[, .(dataset = "M-series", group = group_id,
                         sample = sub("^allc_", "", sample_id),
                         file = file.path("data/m-series/allc", file_name))]
+if (m_groups != "all") {
+    keep <- trimws(strsplit(m_groups, ",")[[1]])
+    missing <- setdiff(keep, m_series$group)
+    if (length(missing)) stop("M-series groups not in the sample sheet: ",
+                              paste(missing, collapse = ", "))
+    m_series <- m_series[group %in% keep]
+}
+if (uniqueN(m_series$group) == nrow(m_series))
+    stop("Each selected M-series group has one sample; no replicates")
+m_series[, dataset := sprintf("M-series (%s)",
+                              paste(sort(unique(group)), collapse = ", "))]
 # The NOMe-seq sample sheet names files that are not in the folder, so the
 # groups are read from the file names: <cell line><replicate letter>_cov1_GCH.
 p_files <- list.files("data/prec-data/allc", pattern = "_GCH\\.tsv\\.gz$",
