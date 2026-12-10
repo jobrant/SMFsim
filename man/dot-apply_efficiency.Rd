@@ -27,11 +27,10 @@ from \code{\link[=.efficiency_shift]{.efficiency_shift()}} so the genome-wide me
 }
 }
 \details{
-"multiplicative" is the default: among M-series replicate pairs with a real
-efficiency difference, a constant ratio across rate levels fits most pairs
-better than a constant logit shift (\code{inst/scripts/diagnose_efficiency_shape.R}).
-For moderate efficiency differences the two shapes are close at the low
-rates where most GpC sites lie. "logit" is an alternative shape for
-robustness checks.
+"multiplicative" is the default, as the simpler of the two. Replicate pairs
+with a real efficiency difference rule out an additive loss but do not
+distinguish these two shapes (\code{inst/scripts/diagnose_efficiency_shape.R}),
+so benchmarks are run under both. For moderate efficiency differences the
+two are close at the low rates where most GpC sites lie.
 }
 \keyword{internal}
