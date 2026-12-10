@@ -106,10 +106,10 @@ parse_args <- function(args = commandArgs(trailingOnly = TRUE)) {
     spikein_groups = "both",
     # How labeling efficiency acts on true rates (parametric mode):
     # "multiplicative" = rate x efficiency; "logit" = shift on the logit scale
-    # with the same genome-wide loss. A constant ratio fits most M-series
-    # replicate pairs better (inst/scripts/diagnose_efficiency_shape.R). Use
-    # "logit" as an alternative shape that SMFnorm's per-bin correction does
-    # not invert exactly. See .apply_efficiency().
+    # with the same genome-wide loss. Real replicate pairs do not distinguish
+    # the two (inst/scripts/diagnose_efficiency_shape.R), so run both. "logit"
+    # is a shape that SMFnorm's per-bin correction does not invert exactly.
+    # See .apply_efficiency().
     efficiency_model = "multiplicative"
   )
 
