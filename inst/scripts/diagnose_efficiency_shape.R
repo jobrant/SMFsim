@@ -5,23 +5,25 @@
 # What shape do real labeling-efficiency differences have across rate levels?
 # For every pair of replicates in a group, sites are binned into deciles of the
 # group's mean rate, and the pair's difference in each decile is expressed as
-#   ratio            rate_hi / rate_lo           constant if MULTIPLICATIVE
-#   difference       rate_hi - rate_lo           constant if ADDITIVE
-#   logit_difference qlogis(hi) - qlogis(lo)     constant if a LOGIT SHIFT
+#   ratio            rate_hi / rate_lo           constant if multiplicative
+#   difference       rate_hi - rate_lo           constant if additive
+#   logit_difference qlogis(hi) - qlogis(lo)     constant if a logit shift
 # plus the logit shift SMFsim's matched-mean rule assigns to the pair's
 # efficiency ratio (see .apply_efficiency()), for comparison.
 #
+# Each scale is scored by the coefficient of variation of its effect across
+# deciles 4-10. For the multiplicative scale the effect is the log ratio, not
+# the ratio: a ratio is 1 plus an effect, so its own coefficient of variation
+# is small whenever the ratio is near 1, however much the effect varies.
+#
 #   Rscript SMFsim/inst/scripts/diagnose_efficiency_shape.R [group] [chr_pattern]
 #   # defaults: M1, chromosome 1. Run from the manuscript root. ~2 minutes.
+#   # The data are those named by SMFSIM_DATA_DIR and SMFSIM_SAMPLE_SHEET.
 #
-# Result (2026-10-28, M1-M4, chr1), coefficient of variation across deciles
-# 4-10 for pairs with a real efficiency difference (ratio vs logit difference):
-#   M1 N3/N2 0.080 vs 0.021 (logit better)   M1 N3/N4 0.069 vs 0.090
-#   M1 N3/N5 0.074 vs 0.114                  M1 N5/N2 0.018 vs 0.185
-#   M1 N5/N4 0.024 vs 0.296                  M2 0.068 vs 0.108
-#   M4 0.041 vs 0.166
-# A constant ratio (multiplicative) fits 6 of 7; additive fits worst in all.
-# Matched-mean logit shift vs observed: 0.72/0.69, 0.41/0.41, 0.34/0.33.
+# In the M-series (M1 and M2, genome-wide), among the six pairs that differ
+# in level by 15% or more, the logit difference is the more constant in four
+# and the log ratio in two; the plain difference is the least constant in
+# five. The replicates do not single out one shape.
 
 if (requireNamespace("devtools", quietly = TRUE) && file.exists("SMFsim/DESCRIPTION")) {
     suppressMessages(devtools::load_all("SMFsim/", quiet = TRUE))
@@ -68,7 +70,7 @@ for (pr in pairs) {
     upper <- tab[decile >= 4]
     summary_rows[[length(summary_rows) + 1]] <- data.table(
         pair = paste(nm[hi], "vs", nm[lo]), efficiency_ratio = round(eff, 3),
-        cv_ratio = round(sd(upper$ratio) / mean(upper$ratio), 3),
+        cv_log_ratio = round(sd(log(upper$ratio)) / mean(log(upper$ratio)), 3),
         cv_difference = round(sd(upper$difference) / mean(upper$difference), 3),
         cv_logit_difference = round(sd(upper$logit_difference) /
                                     mean(upper$logit_difference), 3),
@@ -77,6 +79,6 @@ for (pr in pairs) {
     cat("\n")
 }
 
-cat("Which scale is the difference constant on? (coefficient of variation\n",
-    "across deciles 4-10; smaller = more constant)\n", sep = "")
+cat("Which scale is the difference constant on? (coefficient of variation of\n",
+    "the effect across deciles 4-10; smaller = more constant)\n", sep = "")
 print(rbindlist(summary_rows), row.names = FALSE)

@@ -33,12 +33,17 @@
 # out_dir defaults to results/efficiency_sd; the per-sample bin counts are
 # cached there. groups is a comma-separated list of M-series groups to pool
 # (default M1,M2, the conditions used in the manuscript), or "all".
+# Further datasets can be added as a third argument: a comma-separated list
+# of name=folder, where each folder holds a sample_sheet.csv (group_id,
+# sample_id, file_name) and an allc/ folder, as data/m-series does. Each is
+# reported on its own and never pooled with another dataset.
 
 suppressMessages(library(data.table))
 
 args <- commandArgs(trailingOnly = TRUE)
 out_dir <- if (length(args) >= 1) args[1] else "results/efficiency_sd"
 m_groups <- if (length(args) >= 2) args[2] else "M1,M2"
+extra <- if (length(args) >= 3) args[3] else ""
 dir.create(file.path(out_dir, "bins"), recursive = TRUE, showWarnings = FALSE)
 
 bin_bp  <- 1000L
@@ -69,6 +74,17 @@ public <- data.table(dataset = "NOMe-seq (public; one library per cell line)",
                      group = sub("[A-Z]$", "", p_sample), sample = p_sample,
                      file = p_files)
 samples <- rbind(m_series, public)
+for (e in trimws(strsplit(extra, ",")[[1]])) {
+    parts <- regmatches(e, regexpr("=", e), invert = TRUE)[[1]]
+    if (length(parts) != 2) stop("Expected name=folder, got '", e, "'")
+    sheet <- fread(file.path(parts[2], "sample_sheet.csv"))
+    samples <- rbind(samples, sheet[, .(
+        dataset = parts[1], group = group_id,
+        sample = sub("^allc_", "", sample_id),
+        file = file.path(parts[2], "allc", file_name))])
+}
+if (anyDuplicated(samples$sample))
+    stop("Sample names must be unique across datasets (they name the cache)")
 stopifnot(all(file.exists(samples$file)))
 print(samples[, .(samples = .N), by = .(dataset, group)])
 
