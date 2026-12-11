@@ -44,7 +44,7 @@ parse_args <- function(args = commandArgs(trailingOnly = TRUE)) {
     wt_group_id       = "M1",
     seed              = 42,
     # "ComBatMet" = ComBatMet_balanced. Add "ComBatMet_median" to also run the
-    # median-split batch labelling (see .efficiency_batch()).
+    # median-split batch labeling (see .efficiency_batch()).
     methods       = c("raw", "downsampled", "SMFnorm", "ComBatMet"),
     metilene_max_dist = 300,
     metilene_min_cpg  = 10,

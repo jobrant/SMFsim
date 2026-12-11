@@ -1,5 +1,5 @@
 # 08_seeds.R
-# Repeat the simulation over several seeds and summarise across them.
+# Repeat the simulation over several seeds and summarize across them.
 #
 # A result from one seed is a single realization with no measure of its
 # run-to-run variation. A seed changes the replicate noise, the efficiencies
@@ -7,7 +7,7 @@
 # carries each effect.
 
 
-#' Summarise result columns across seeds
+#' Summarize result columns across seeds
 #'
 #' @param dt data.table with a `seed` column.
 #' @param by Columns defining one result (e.g. scenario and method).

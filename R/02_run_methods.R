@@ -117,7 +117,7 @@ format_for_smfnorm <-
     group_id = group_ids,
     replicate = seq_along(sample_ids),
     sample_id = sample_ids,
-    file_name = paste0(sample_ids, ".tsv.gz")  # placeholder
+    file_name = paste0(sample_ids, ".tsv.gz") 
   )
 
   attr(all_samples, "sample_metadata") <- metadata
@@ -429,7 +429,7 @@ run_combatmet <- function(pseudo_groups, batch = NULL,
     batch_source <- "supplied by caller"
   }
   # Drop unused levels so a label that puts every replicate in one batch is
-  # recognised as having a single level.
+  # recognized as having a single level.
   batch <- droplevels(as.factor(batch))
 
   message("Method: ComBatMet (ComBat_met, group protected; batch: ",
@@ -439,7 +439,7 @@ run_combatmet <- function(pseudo_groups, batch = NULL,
                 collapse = ", "))
 
   # ComBat cannot separate a batch effect from biology when every batch level
-  # sits entirely inside one group. This is signalled as an inapplicable
+  # sits entirely inside one group. This is signaled as an inapplicable
   # condition rather than a plain error because it is the expected outcome
   # for the aligned_* scenarios (non-overlapping efficiency ranges, so the
   # median split reproduces the group labels exactly). run_all_methods()
@@ -980,7 +980,7 @@ run_all_methods <- function(pseudo_groups,
     }
   }
 
-  # --- Completeness check -------------------------------------------------
+  # Completeness check ---------------------------------------------------
   # Downstream, a dropped method is indistinguishable from one that was never
   # requested: its row is simply absent from the FP/metrics table, which reads
   # as if it had scored zero. So a method that failed stops the run.

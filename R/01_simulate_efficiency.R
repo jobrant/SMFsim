@@ -302,19 +302,19 @@ simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL
 #' Handles explicit per-replicate vectors and min/max ranges (uniform
 #' sampling). An explicit vector whose length does not match `n_reps` is
 #' recycled to `n_reps` (e.g. a length-3 scenario applied to a 4-replicate
-#' group) and then re-centred on the authored mean. A length-2 input is
+#' group) and then re-centered on the authored mean. A length-2 input is
 #' always treated as a range unless `n_reps == 2`.
 #'
-#' Re-centring is needed because `rep_len()` repeats the first elements of the
+#' Re-centering is needed because `rep_len()` repeats the first elements of the
 #' vector, which shifts the group mean by an amount that depends on the order
 #' of the values. In the within-group scenarios, where the two groups have
 #' matched means and so contain no between-group artifact, that shift would
-#' introduce a between-group efficiency difference. Re-centring makes the
+#' introduce a between-group efficiency difference. Re-centering makes the
 #' realized mean equal the authored mean for any `n_reps`, so a matched-mean
 #' scenario stays matched.
 #'
 #' @param eff Numeric vector: length n_reps (explicit), length 2 (range), or any
-#'   other length (recycled to n_reps and re-centred).
+#'   other length (recycled to n_reps and re-centered).
 #' @param n_reps Number of replicates.
 #' @param label Group label for messages.
 #' @return Numeric vector of length n_reps.
@@ -340,7 +340,7 @@ simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL
     clamped <- pmin(pmax(out, 0.01), 1)
     if (!isTRUE(all.equal(clamped, out))) {
       warning(sprintf(
-        paste0("Group %s: re-centring %d efficiencies onto %d replicates ",
+        paste0("Group %s: re-centering %d efficiencies onto %d replicates ",
                "pushed values outside (0, 1]; they were clamped and the ",
                "realized mean (%.4f) no longer equals the authored mean ",
                "(%.4f). Supply an explicit length-%d vector instead."),
@@ -351,7 +351,7 @@ simulate_efficiency <- function(dt, efficiency, seed = NULL, dispersion_s = NULL
 
     message(sprintf(
       paste0("Group %s: recycling %d explicit efficiencies to %d replicates ",
-             "(re-centred on authored mean %.4f)"),
+             "(re-centered on authored mean %.4f)"),
       label, length(eff), n_reps, target_mean))
     return(out)
   }
@@ -1274,7 +1274,7 @@ get_efficiency_scenarios <- function() {
     # between-group efficiency artifact and every call is a false positive. Do
     # not edit one group's values without rebalancing the other. Each vector
     # is length 4 to match the M-series (M1 has 4 replicates); for another
-    # replicate count .resolve_efficiencies() recycles and re-centres,
+    # replicate count .resolve_efficiencies() recycles and re-centeres,
     # preserving the mean.
     mild = list(
       label = "Mild within-group variation (sd ~ 0.03)",
@@ -1301,7 +1301,7 @@ get_efficiency_scenarios <- function() {
       matched_means = TRUE
     ),
 
-    # --- Between-group bias: aligned (clean batch, non-overlapping ranges) ---
+    # Between-group bias: aligned (clean batch, non-overlapping ranges) -------
     aligned_moderate = list(
       label = "Aligned between-group bias (Δmean ~ 0.15, non-overlapping)",
       efficiency_A = c(0.83, 0.93),   # mean ~ 0.88
@@ -1313,7 +1313,7 @@ get_efficiency_scenarios <- function() {
       efficiency_B = c(0.55, 0.65)    # mean ~ 0.60
     ),
 
-    # --- Between-group bias: imbalanced (batch crosses the group boundary) ----
+    # Between-group bias: imbalanced (batch crosses the group boundary) -------
     # Label-based correction (ComBatMet) needs the efficiency batch to cross
     # the group boundary. Explicit vectors fix that structure by construction:
     # the median split puts 3 of A and 1 of B in the high batch (A = HHHL,
@@ -1337,7 +1337,7 @@ get_efficiency_scenarios <- function() {
       efficiency_B = c(0.73, 0.65, 0.63, 0.60)
     ),
 
-    # --- Broad, genuine group differences -----------------------------------
+    # Broad, genuine group differences ---------------------------------------
     # Group B's true rate is raised by `effect` over 1 Mb domains covering
     # `fraction` of the genome; local spike-ins sit outside them. These measure
     # what the between-group step costs: its per-bin offset absorbs roughly
@@ -1373,7 +1373,8 @@ get_efficiency_scenarios <- function() {
       broad = list(fraction = 0.30, effect = 0.15, domain_bp = 1e6)
     ),
 
-    # --- Random per-sample efficiency: the ordinary experiment -------------
+
+    # Random per-sample efficiency: the ordinary experiment -------------------
     # Every sample's efficiency is drawn from one distribution, whichever
     # group it is in: no built-in bias and no forced matching. With a few
     # samples per group the group means still differ by chance, and that
