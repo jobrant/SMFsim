@@ -1,0 +1,9 @@
+# Add the manuscript reference and the archive DOI here when they exist.
+bibentry(
+    bibtype = "Manual",
+    title = "SMFsim: a simulation framework for benchmarking normalization of single-molecule footprinting data",
+    author = person(given = c("Jason", "Orr"), family = "Brant"),
+    year = "2026",
+    note = paste("R package version", meta$Version),
+    url = "https://github.com/jobrant/SMFsim"
+)
