@@ -383,6 +383,7 @@ In `inst/scripts/`. Each file's header gives its usage.
 | `validate_null_calibration.R` | Checks the q-value handling and the null before a large run |
 | `diagnose_spikein_calls.R` | What happened to each planted region, and what the false calls look like |
 | `diagnose_alpha_semantics.R`, `diagnose_bio_variation_null.R` | What `within_alpha` and `between_alpha` do, on synthetic data |
+| `validate_signal_preservation.R` | Whether a real local difference between two groups (at a given set of sites) is kept after normalization |
 | `diagnose_efficiency_shape.R` | Whether real efficiency differences are multiplicative, additive or a logit shift (run per group; output kept in `results/efficiency_shape/`) |
 | `diagnose_noise_correlation.R`, `diagnose_variance.R` | Replicate noise in real data against the simulator |
 | `diagnose_replicate_pairing.R`, `diagnose_bin_resolution.R` | The batch structure among the M1 replicates and the false positives it leaves |
