@@ -804,11 +804,11 @@ supplement <- list(
     list("fig_main_benchmark_logit",                   "benchmark_logit",        7.2, 6.2),
     list("fig_sensitivity_direction_multiplicative",   "sensitivity_direction",  7.2, 3.6),
     list("fig_spikein_sensitivity_multiplicative",     "sensitivity_cut",        7.2, 4.3),
+    list("fig_spikein_sensitivity_within_multiplicative", "sensitivity_within",  7.2, 4.3),
     list("fig_bias_settings_multiplicative",           "bias_settings",          7.2, 3.5),
     list("fig_main_broad_tradeoff_logit",              "broad_tradeoff_logit",   7.2, 3.5),
     list("fig_alpha_sweep_within_multiplicative",      "alpha_within",           7.2, 4.5),
-    list("fig_alpha_sweep_between_multiplicative",     "alpha_between",          9.5, 6.3),
-    list("fig_spikein_sensitivity_within_multiplicative", "sensitivity_within",  7.2, 4.3))
+    list("fig_alpha_sweep_between_multiplicative",     "alpha_between",          9.5, 6.3))
 
 plot_supplement <- function() {
     old <- list.files(out_dir, pattern = "^fig_supp_S[0-9]+_", full.names = TRUE)
