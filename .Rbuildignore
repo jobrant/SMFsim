@@ -5,3 +5,4 @@
 ^data$
 ^results$
 ^inst/scripts/testing\.R$
+^CITATION\.cff$

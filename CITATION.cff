@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use SMFsim, please cite it using the metadata below."
+type: software
+title: "SMFsim: a simulation framework for benchmarking normalization of single-molecule footprinting data"
+version: 0.9.0
+abstract: >-
+  SMFsim simulates differences in labeling efficiency in methyltransferase
+  footprinting data (MAPit, NOMe-seq, Fiber-seq) on real replicate data, under
+  a multiplicative and a logit model, with and without spiked-in biological
+  differences. It compares raw data, downsampling, SMFnorm (with and without
+  its between-group step) and ComBat-met, calls differential regions with
+  metilene, and contains the scripts that produce the figures and tables of
+  the SMFnorm manuscript. Version 0.9.0 is the version used for that
+  manuscript.
+authors:
+  - given-names: Jason Orr
+    family-names: Brant
+    affiliation: University of Florida
+    orcid: "https://orcid.org/0000-0002-9800-9251"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/jobrant/SMFsim"
+url: "https://github.com/jobrant/SMFsim"
+keywords:
+  - single-molecule footprinting
+  - chromatin accessibility
+  - simulation
+  - benchmarking
+  - normalization
+  - R

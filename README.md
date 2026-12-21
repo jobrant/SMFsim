@@ -163,13 +163,15 @@ the cores ComBat-met uses (default 1); results are the same at any count.
 ```r
 install.packages(c("data.table", "ggplot2", "patchwork", "devtools"))
 BiocManager::install(c("GenomicRanges", "IRanges", "S4Vectors"))
-devtools::install_github("jobrant/SMFnorm@7dd4d96")
+devtools::install_github("jobrant/SMFnorm@v0.99.0")
 devtools::install_github("JmWangBio/ComBatMet@ea6763d")   # only for the ComBat-met arms
 devtools::install_github("jobrant/SMFsim@v0.9.0")
 ```
 
-The commits named here are the versions used for the manuscript (SMFnorm
-0.99.0, ComBatMet 0.99.6), run under R 4.5.
+The versions named here are the ones used for the manuscript (SMFnorm
+0.99.0, ComBatMet 0.99.6), run under R 4.5. SMFnorm v0.99.0 has the same code
+as the build used for the analyses; the commits since then change only
+comments, formatting and package metadata.
 
 `patchwork` is needed only by `make_manuscript_figures.R`.
 

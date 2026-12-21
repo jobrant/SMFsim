@@ -3,7 +3,8 @@ Title: SMFsim: Single Molecule Footprinting Data simulation framework
 Version: 0.9.0
 Authors@R: 
     person(given = c("Jason", "Orr"), family = "Brant",
-           email = "jobrant@ufl.edu", role = c("aut", "cre"))
+           email = "jobrant@ufl.edu", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0002-9800-9251"))
 Description: Exogenous methyltransferase assays (MAPit, NOMe-seq, Fiber-seq) probe 
     chromatin accessibility by treating genomic DNA with GpC methyltransferase (M.CviPI). 
     Variation in enzyme efficiency between samples introduces systematic artifacts 
@@ -29,6 +30,6 @@ Suggests:
     ComBatMet,
     testthat (>= 3.0.0)
 Remotes:
-    github::jobrant/SMFnorm@7dd4d9636755c0107b904b9b79e7767bc127476c,
+    github::jobrant/SMFnorm@v0.99.0,
     github::JmWangBio/ComBatMet@ea6763d3550f5f154063d309b3b3eaf8d40010e0
 Config/testthat/edition: 3
